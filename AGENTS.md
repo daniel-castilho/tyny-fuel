@@ -170,7 +170,7 @@ Itens **adiados conscientemente** (não "corrigir" em silêncio; não introduzir
    conversão; a escolha de moeda de exibição e a taxa serão decisão futura, sempre cálculo de exibição.
 3. **Backup:** nenhum por agora — só local (decisão explícita do desenho).
 4. **License do repositório:** a decidir pelo humano.
-5. **Scaffold:** criado (Step 1/S1); domínio, Room e telas do MVP (Steps 2–9) ainda não implementados.
+5. **Scaffold/domínio:** criados (Steps 1–2); Room e telas do MVP (Steps 3–9) ainda não implementados.
 
 ---
 

@@ -68,8 +68,10 @@ Com JDK 17+ e o Android SDK 36 instalados, a partir da raiz do repositório:
   (`tasks/001-registrar-abastecimento/`).
 - **Boilerplate criado (Step 1/S1):** projeto Gradle/Android (Kotlin + Compose, API 36) com tela
   inicial; build (`assembleDebug`), testes e lint executados sobre o scaffold.
-- **Sem domínio/dados/telas do MVP ainda.** Próximo passo: Step 2 da sequência de implementação
-  (`domain/` — `FillUp` + `FillUpValidator` com testes VAL-01..VAL-12).
+- **Step 2 (domínio) criado:** `FillUp`, parser de valor/litros (ISO 4217) e `FillUpValidator`
+  (VAL-01..VAL-12) com testes unitários puros — ver `docs/testing-playbook.md`.
+- **Sem Room/telas do MVP ainda.** Próximo passo: Step 3 da sequência de implementação
+  (Room `fill_up` + `FillUpRepository`).
 
 ## Roadmap
 
@@ -85,6 +87,8 @@ Com JDK 17+ e o Android SDK 36 instalados, a partir da raiz do repositório:
 | `CHANGELOG.md` | Histórico de mudanças (Keep a Changelog + SemVer) |
 | `docs/data-model-decisions.md` | Decisões travadas do modelo de dados (dinheiro, GPS, foto, validações) |
 | `docs/lessons.md` | Lições duráveis de debugging/engenharia |
+| `docs/coding-standards.md` | Convenções Kotlin/Compose e checklist pré-commit |
+| `docs/testing-playbook.md` | Taxonomia de testes, matriz VAL→teste e checklist de regressão |
 | `docs/adr/0001-native-android-offline-no-account.md` | ADR-0001: Android nativo, offline, sem conta/servidor |
 | `docs/adr/0002-store-amount-in-local-currency.md` | ADR-0002: valor na moeda do local, sem converter na entrada |
 | `docs/adr/0003-receipt-photo-in-public-gallery.md` | ADR-0003: foto da NF na galeria via MediaStore (`_id`) |

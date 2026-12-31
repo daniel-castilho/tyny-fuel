@@ -32,3 +32,8 @@ intends to follow [Semantic Versioning](https://semver.org/) starting from its f
 - **Lean Phase 1 infrastructure** — gate de fronteira `scripts/check-boundaries.sh`
   (+ `--self-test`), CI do GitHub Actions (boundary gate + `test`/`lint`/`assembleDebug`),
   Dependabot (Gradle + Actions), template de PR e `docs/coding-standards.md` sobre o scaffold real.
+
+- **Domain layer (Step 2/S3)** — `FillUp` (pure Kotlin model), `MoneyParser` (amount/liters
+  parsing by ISO 4217 exponent, `,`/`.` accepted) and `FillUpValidator` (VAL-01..VAL-12,
+  blocking vs confirmation), with JUnit tests named per rule; `docs/testing-playbook.md`
+  added. No Room/UI yet (Steps 3+).

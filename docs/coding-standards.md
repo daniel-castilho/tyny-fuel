@@ -1,7 +1,7 @@
 # Coding Standards — Kotlin / Jetpack Compose (Tiny Fuel)
 
-Convenções do dia a dia, já sobre o scaffold real (Step 1/S1). O playbook completo de testes
-entrará junto com o Step 2 (`domain/`); até lá, valem a seção 7 e o checklist final.
+Convenções do dia a dia, já sobre o scaffold real (Steps 1–2). Testes: ver
+`docs/testing-playbook.md` (e a seção 7 abaixo).
 
 ## 1. Tooling & versões (fonte única: `gradle/libs.versions.toml`)
 
@@ -64,7 +64,7 @@ Dependência aponta para dentro: `ui` → `domain` ← `data`. A entity do Room 
   recuperação ("Anexar outra", "recapturar"), nunca para crash nem bloqueio do salvamento.
 - Sem `INTERNET`, sem segredos no repo; permissões mínimas e sob demanda (câmera só ao fotografar).
 
-## 7. Testes (resumo — playbook completo no Step 2)
+## 7. Testes (resumo — detalhe em `docs/testing-playbook.md`)
 
 - **Domínio (JUnit, sem Android):** `FillUpValidator` VAL-01..VAL-12 e parsing; nome do teste cita o ID da regra.
 - **Repositório/Room:** banco em memória. **UI:** estados de campo/foto/GPS. **Smoke:** S22/Android 16.
