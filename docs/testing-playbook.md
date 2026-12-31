@@ -1,94 +1,94 @@
 # Testing Playbook
 
-Como desenhar, rodar, diagnosticar e manter os testes do Tiny Fuel. Nasceu no Step 2 (domínio)
-e cresce junto com os Steps seguintes (Room → UI → smoke), sem reescrever o que já vale.
+How to design, run, diagnose, and maintain Tiny Fuel tests. Born in Step 2 (domain)
+and grows with the next steps (Room → UI → smoke), without rewriting what already holds.
 
 ## 1. Testing principles
 
-1. Testar **regras observáveis e contratos**, não detalhes internos de implementação.
-2. Loop de feedback o mais rápido possível, na camada mais baixa adequada (`./gradlew test`,
-   sem aparelho nem emulador para o domínio).
-3. Invariantes de domínio (`FillUpValidator`, parsing) testados em **Kotlin puro, sem mocks de Android**.
-4. Cada caminho de rejeição (bloqueio VAL-01..05, confirmação VAL-06..12, parse inválido) vale
-   tanto quanto o caminho feliz — e tem teste próprio.
-5. Testes **determinísticos, isolados e repetíveis** (relógio injetado via contexto, nada de
-   "agora" real nas asserções de validação).
-6. Nunca apagar ou enfraquecer um teste válido só para o build passar.
+1. Test **observable rules and contracts**, not internal implementation details.
+2. Fastest possible feedback loop, at the lowest suitable layer (`./gradlew test`,
+   no device or emulator for domain).
+3. Domain invariants (`FillUpValidator`, parsing) tested in **pure Kotlin, with no Android mocks**.
+4. Each rejection path (blocking VAL-01..05, confirmation VAL-06..12, invalid parse) is worth
+   as much as the happy path — and has its own test.
+5. **Deterministic, isolated, and repeatable** tests (clock injected via context, no real
+   "now" in validation assertions).
+6. Never delete or weaken a valid test just to make the build pass.
 
 ## 2. Test taxonomy
 
 | Level | Location | Runtime | Purpose | Status |
 | :--- | :--- | :--- | :--- | :--- |
-| **Domain unit** | `app/src/test/.../domain/` | JVM (`./gradlew test`) | `FillUpValidator` VAL-01..VAL-12, `MoneyParser` (expoente ISO 4217, `,`/`.`), derivados do `FillUp` (preço/litro). Zero mocks, zero Android. | ✅ Step 2 (este playbook) |
-| **Repository/Room** | `data/` (testes instrumentados/em memória) | Emulador/aparelho | CRUD do `fill_up`, `MAX(odometerKm)` com/sem exclusão de `id`, mapeamento entity↔domínio. | ⏳ Step 3 |
-| **UI Compose** | `ui/` | JVM/Robolectric ou instrumentado | Campos pintam erro do 1º bloqueante, diálogo único de confirmações, estados `PhotoState`/`LocationState`, Salvar nunca trava por foto/GPS. | ⏳ Steps 5–8 |
-| **Manual smoke** | Galaxy S22 / Android 16 | Aparelho real | Câmera, galeria (`Pictures/Abastecimento`), permissões concedida/negada, teclado+edge-to-edge, rotação. | ⏳ Step 9 |
+| **Domain unit** | `app/src/test/.../domain/` | JVM (`./gradlew test`) | `FillUpValidator` VAL-01..VAL-12, `MoneyParser` (ISO 4217 exponent, `,`/`.` accepted), `FillUp` derived values (price/liter). Zero mocks, zero Android. | ✅ Step 2 (this playbook) |
+| **Repository/Room** | `data/` (instrumented/in-memory tests) | Emulator/device | `fill_up` CRUD, `MAX(odometerKm)` with/without `id` exclusion, entity↔domain mapping. | ⏳ Step 3 |
+| **UI Compose** | `ui/` | JVM/Robolectric or instrumented | Fields highlight the first blocking error, single confirmation dialog, `PhotoState`/`LocationState` states, Save never blocked by photo/GPS. | ⏳ Steps 5–8 |
+| **Manual smoke** | Galaxy S22 / Android 16 | Real device | Camera, gallery (`Pictures/Abastecimento`), granted/denied permissions, keyboard+edge-to-edge, rotation. | ⏳ Step 9 |
 
 ## 3. Commands & execution
 
 ```bash
-bash scripts/check-boundaries.sh            # fronteira domain/ (e --self-test)
-./gradlew test                              # loop rápido: JVM, sem aparelho (rápido)
-./gradlew lint                              # antes de concluir qualquer tarefa
-./gradlew assembleDebug                     # APK de debug
-./gradlew installDebug                      # smoke no S22 conectado
+bash scripts/check-boundaries.sh            # domain/ boundary (and --self-test)
+./gradlew test                              # fast loop: JVM, no device (fast)
+./gradlew lint                              # before finishing any task
+./gradlew assembleDebug                     # debug APK
+./gradlew installDebug                      # smoke on connected S22
 ```
 
-No CI (`.github/workflows/ci.yml`): boundary gate (+ self-test) → `test lint assembleDebug`,
-a cada push/PR — o espelho fiel dos comandos acima.
+In CI (`.github/workflows/ci.yml`): boundary gate (+ self-test) → `test lint assembleDebug`,
+on every push/PR — a faithful mirror of the commands above.
 
 ## 4. Mandatory patterns
 
-- **Nome de teste cita a regra:** métodos de validação começam com o ID (`VAL-01 …`, `VAL-02 …`),
-  no formato backtick do Kotlin, para a rastreabilidade regra→teste ser visível sem ferramenta.
-- **Fronteiras explícitas:** limiares exatos são testados dos dois lados (ex.: VAL-05 exatamente
-  no skew passa, +1 ms bloqueia; VAL-08 exatamente 5.000,00 não confirma; VAL-10/11 nos limites).
-- **Edição é caso próprio:** VAL-02 com o `MAX` excluindo o próprio `id` tem teste dedicado.
-- **Duas passagens:** erros bloqueantes suprimem avisos (o diálogo de confirmação só aparece
-  com o formulário válido) — comportamento travado por teste.
-- **Parse é fronteira:** `MoneyParser` aceita `,`/`.` e separador de milhar, aplica o expoente
-  ISO 4217 da moeda com `HALF_UP`; entrada vazia/alfanumérica/com sinal → `null` (a validação bloqueia).
+- **Test name cites the rule:** validation methods start with the ID (`VAL-01 …`, `VAL-02 …`),
+  in Kotlin backtick format, so rule→test traceability is visible without tooling.
+- **Explicit boundaries:** exact thresholds are tested on both sides (e.g., VAL-05 exactly
+  at the skew passes, +1 ms blocks; VAL-08 exactly 5,000.00 does not confirm; VAL-10/11 at limits).
+- **Edit is its own case:** VAL-02 with `MAX` excluding the record's own `id` has a dedicated test.
+- **Two passes:** blocking errors suppress warnings (the confirmation dialog only appears
+  when the form is valid) — behavior locked by test.
+- **Parse is a boundary:** `MoneyParser` accepts `,`/`.` and thousand separators, applies the
+  ISO 4217 exponent of the currency with `HALF_UP`; empty/non-numeric/signed input → `null` (validation blocks).
 
-## 5. Traceability matrix (VAL → testes)
+## 5. Traceability matrix (VAL → tests)
 
-| Regra | Tipo | Test class |
+| Rule | Type | Test class |
 | :--- | :--- | :--- |
-| VAL-01 KM vazio/≤0 | Bloquear | `FillUpValidatorTest` |
-| VAL-02 KM < maior registrado (edição exclui o `id`) | Bloquear | `FillUpValidatorTest` |
-| VAL-03 Valor vazio/≤0 | Bloquear | `FillUpValidatorTest` |
-| VAL-04 Litros vazios/≤0 | Bloquear | `FillUpValidatorTest` |
-| VAL-05 Data > agora + 5 min (limite exato passa) | Bloquear | `FillUpValidatorTest` |
-| VAL-06 KM igual ao último | Confirmar | `FillUpValidatorTest` |
-| VAL-07 Salto > 1.500 km | Confirmar | `FillUpValidatorTest` |
-| VAL-08 Valor > 5.000 unid. da moeda (limite exato passa) | Confirmar | `FillUpValidatorTest` |
-| VAL-09 Litros > 250 L | Confirmar | `FillUpValidatorTest` |
-| VAL-10 Litros < 5 L (limite exato passa) | Confirmar | `FillUpValidatorTest` |
-| VAL-11 Preço/litro fora de 0,50–5,00 (fronteiras passam) | Confirmar | `FillUpValidatorTest` |
-| VAL-12 KM maior com data anterior ao último | Confirmar | `FillUpValidatorTest` |
-| Parse valor/litros (expoentes, separadores, inválidos) | — | `MoneyParserTest` |
-| Derivados (preço/litro, litros=0) | — | `FillUpTest` |
+| VAL-01 Odometer empty/≤0 | Block | `FillUpValidatorTest` |
+| VAL-02 Odometer < greatest recorded (edit excludes own `id`) | Block | `FillUpValidatorTest` |
+| VAL-03 Amount empty/≤0 | Block | `FillUpValidatorTest` |
+| VAL-04 Liters empty/≤0 | Block | `FillUpValidatorTest` |
+| VAL-05 Date > now + 5 min (exact limit passes) | Block | `FillUpValidatorTest` |
+| VAL-06 Odometer equal to last | Confirm | `FillUpValidatorTest` |
+| VAL-07 Jump > 1,500 km | Confirm | `FillUpValidatorTest` |
+| VAL-08 Amount > 5,000 units of the currency (exact limit passes) | Confirm | `FillUpValidatorTest` |
+| VAL-09 Liters > 250 L | Confirm | `FillUpValidatorTest` |
+| VAL-10 Liters < 5 L (exact limit passes) | Confirm | `FillUpValidatorTest` |
+| VAL-11 Price/liter outside 0.50–5.00 (boundaries pass) | Confirm | `FillUpValidatorTest` |
+| VAL-12 Greater odometer dated before the last fill-up | Confirm | `FillUpValidatorTest` |
+| Amount/liters parsing (exponents, separators, invalids) | — | `MoneyParserTest` |
+| Derived values (price/liter, liters=0) | — | `FillUpTest` |
 
-## 6. Regression checklist (por área — usar a cada marco)
+## 6. Regression checklist (by area — use at each milestone)
 
-| Área | Must verify |
+| Area | Must verify |
 | :--- | :--- |
-| KM | VAL-01/02/06/07/12; edição não bloqueia contra si mesma; "sugerido" = último KM (Step 5) |
-| Valor | VAL-03/08/11; parse `,`/`.`; gravado em unidades mínimas da moeda **sem conversão** (CAD hoje) |
-| Litros | VAL-04/09/10; `litersMilli` (34,527 → 34527) |
-| Data | VAL-05 (skew de 5 min), VAL-12; persistido em UTC millis |
-| Foto | Câmera/galeria → MediaStore `Pictures/Abastecimento`; cancelar não deixa órfã; excluir registro preserva a foto (Steps 6/8) |
-| GPS | Concedido grava lat/lng; negado/indisponível salva com `null`; nunca bloqueia (Step 7) |
-| Plataforma | Smoke no S22/Android 16: teclado, IME, edge-to-edge, rotação, reabrir o app com dados |
+| Odometer | VAL-01/02/06/07/12; edit does not block against itself; "suggested" = last odometer (Step 5) |
+| Amount | VAL-03/08/11; parse `,`/`.`; stored in minor units of the currency **with no conversion** (CAD today) |
+| Liters | VAL-04/09/10; `litersMilli` (34.527 → 34527) |
+| Date | VAL-05 (5 min skew), VAL-12; persisted in UTC millis |
+| Photo | Camera/gallery → MediaStore `Pictures/Abastecimento`; cancel leaves no orphan; deleting record preserves the photo (Steps 6/8) |
+| GPS | Granted saves lat/lng; denied/unavailable saves with `null`; never blocks (Step 7) |
+| Platform | Smoke on S22/Android 16: keyboard, IME, edge-to-edge, rotation, reopen app with data |
 
 ## 7. Definition of Done for Testing
 
-- [ ] Regra/comportamento novo tem teste no nível certo (domínio puro sempre que for regra).
-- [ ] Pelo menos um caminho feliz **e** um de rejeição/confirmacao cobertos.
-- [ ] `bash scripts/check-boundaries.sh` e `--self-test` PASS.
-- [ ] `./gradlew test` e `./gradlew lint` verdes; nenhum teste válido enfraquecido.
-- [ ] Se mexeu em UI/permissões/câmera/GPS: smoke descrito no S22 (ou N/A justificado).
+- [ ] New rule/behavior has a test at the right level (pure domain whenever it is a rule).
+- [ ] At least one happy path **and** one rejection/confirmation path covered.
+- [ ] `bash scripts/check-boundaries.sh` and `--self-test` PASS.
+- [ ] `./gradlew test` and `./gradlew lint` green; no valid test weakened.
+- [ ] If UI/permissions/camera/GPS changed: smoke described on S22 (or N/A justified).
 
 ## 8. Document maintenance
 
-Ao adicionar nível de teste novo (Room, UI, smoke), atualizar a taxonomia (§2), a matriz (§5)
-e este playbook **no mesmo conjunto** da mudança — doc-sync é parte do "Done" (rule no `AGENTS.md`).
+When adding a new test level (Room, UI, smoke), update the taxonomy (§2), the matrix (§5),
+and this playbook **in the same change set** — doc-sync is part of "Done" (`AGENTS.md` rule).

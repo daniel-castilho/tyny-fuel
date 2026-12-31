@@ -1,107 +1,108 @@
 # Tiny Fuel
 
-App **Android nativo** (Kotlin + Jetpack Compose) para registrar os abastecimentos do veículo:
-km atual, valor, litros, data/hora, **foto da nota fiscal** e **localização (GPS) do posto**.
-Local-first e offline — sem conta, sem servidor, sem nuvem obrigatória.
+Native **Android** app (Kotlin + Jetpack Compose) to record vehicle fuel fill-ups:
+current odometer, amount, liters, date/time, **receipt photo**, and **gas station location (GPS)**.
+Local-first and offline — no account, no server, no mandatory cloud.
 
-> **Status: boilerplate criado (Step 1/S1).** Scaffold Gradle/Android com a tela inicial já
-> compilando; domínio, Room e telas do MVP ainda não implementados. Ver "Current State" abaixo.
+> **Status: boilerplate created (Step 1/S1).** Gradle/Android scaffold with the initial screen
+> already building; domain, Room, and MVP screens are not implemented yet. See "Current State" below.
 
-## O que faz (MVP)
+## What it does (MVP)
 
-- Registrar um abastecimento em **4 campos + 1 foto**: KM, valor, litros, data/hora e a foto da NF
-  (câmera embutida via CameraX ou galeria), com a localização GPS capturada sob demanda.
-- Histórico simples dos abastecimentos, com quantidade mensal; tocar abre o detalhe (incl. a nota).
-- Validação em dois níveis (bloqueia / confirma) para erros de digitação — foto ou GPS falhando
-  **nunca** impede salvar.
+- Record a fill-up with **4 fields + 1 photo**: odometer, amount, liters, date/time, and the receipt
+  photo (built-in camera via CameraX or gallery), with GPS location captured on demand.
+- Simple fill-up history, with monthly count; tapping opens the detail view (including the receipt).
+- Two-level validation (block / confirm) for typing mistakes — a photo or GPS failure
+  **never** prevents saving.
 
-## O que não faz (de propósito)
+## What it does not do (by design)
 
-Sem mapa de preços de postos, sem gráficos analíticos, sem viagens/rastreamento GPS contínuo, sem
-OCR da nota, sem múltiplos veículos, sem login/conta e sem servidor.
+No gas-station price map, no analytics charts, no trips/continuous GPS tracking, no receipt OCR,
+no multiple vehicles, no login/account, and no server.
 
-## Tech Stack (prevista)
+## Tech Stack (planned)
 
-| Camada | Tecnologia |
+| Layer | Technology |
 | :--- | :--- |
-| Linguagem / UI | Kotlin + Jetpack Compose (Material 3) |
-| Persistência local | Room (SQLite) — banco no aparelho |
-| Foto da NF | CameraX (captura) ou galeria, gravada via MediaStore em `Pictures/Abastecimento` |
-| Localização | Play Services Location (FusedLocation), sob demanda |
-| Plataforma | Android 16 (API 36) — aparelho de referência: Galaxy S22; `minSdk 26` previsto |
+| Language / UI | Kotlin + Jetpack Compose (Material 3) |
+| Local persistence | Room (SQLite) — database on device |
+| Receipt photo | CameraX (capture) or gallery, saved via MediaStore in `Pictures/Abastecimento` |
+| Location | Play Services Location (FusedLocation), on demand |
+| Platform | Android 16 (API 36) — reference device: Galaxy S22; `minSdk 26` planned |
 
-Sem permissão de `INTERNET`: nada sai do aparelho.
+No `INTERNET` permission: nothing leaves the device.
 
-## Architecture (alvo)
+## Architecture (target)
 
-Módulo único `app`, três pacotes com dependência apontando para dentro:
+Single `app` module, three packages with dependencies pointing inward:
 
-- `domain/` — Kotlin puro: modelo `FillUp`, `FillUpValidator` (VAL-01..VAL-12), parsing de
-  valor/litros. Zero `android.*`, Compose, Room, CameraX ou Play Services.
-- `data/` — Room, repositório, adapters de captura (CameraX/MediaStore, FusedLocation).
-- `ui/` — telas Compose (`HistoryScreen`, `FillUpFormScreen`, `FillUpDetail`) + ViewModels finos.
+- `domain/` — pure Kotlin: `FillUp` model, `FillUpValidator` (VAL-01..VAL-12), amount/liters
+  parsing. Zero `android.*`, Compose, Room, CameraX, or Play Services.
+- `data/` — Room, repository, capture adapters (CameraX/MediaStore, FusedLocation).
+- `ui/` — Compose screens (`HistoryScreen`, `FillUpFormScreen`, `FillUpDetail`) + thin ViewModels.
 
-O modelo de dados decidido está em [`docs/data-model-decisions.md`](docs/data-model-decisions.md);
-as decisões estruturais, em [`docs/adr/`](docs/adr/).
+The decided data model is in [`docs/data-model-decisions.md`](docs/data-model-decisions.md);
+structural decisions are in [`docs/adr/`](docs/adr/).
 
-## Requirements (para desenvolver)
+## Requirements (for development)
 
-- Android Studio (versão atual) + JDK 21
+- Android Studio (current version) + JDK 21
 - Android SDK Platform 36 (Android 16)
-- Um aparelho/emulador Android 16 para smoke tests (referência: Galaxy S22)
+- An Android 16 device/emulator for smoke tests (reference: Galaxy S22)
 
 ## Getting Started
 
-Com JDK 17+ e o Android SDK 36 instalados, a partir da raiz do repositório:
+With JDK 17+ and Android SDK 36 installed, from the repository root:
 
 ```bash
-./gradlew test            # testes unitários (domínio puro, sem aparelho)
-./gradlew lint            # lint antes de concluir
-./gradlew assembleDebug   # APK de debug
-./gradlew installDebug    # instala no aparelho conectado
+./gradlew test            # unit tests (pure domain, no device)
+./gradlew lint            # lint before finishing
+./gradlew assembleDebug   # debug APK
+./gradlew installDebug    # install on a connected device
 ```
 
 ## Current State
 
-- **Fase 0 concluída (documentação):** `AGENTS.md`, este README, `CHANGELOG.md`,
-  `docs/data-model-decisions.md`, `docs/lessons.md`, ADRs 0001–0003 e o trio de tasks do MVP
+- **Phase 0 complete (documentation):** `AGENTS.md`, this README, `CHANGELOG.md`,
+  `docs/data-model-decisions.md`, `docs/lessons.md`, ADRs 0001–0003, and the MVP task trio
   (`tasks/001-registrar-abastecimento/`).
-- **Boilerplate criado (Step 1/S1):** projeto Gradle/Android (Kotlin + Compose, API 36) com tela
-  inicial; build (`assembleDebug`), testes e lint executados sobre o scaffold.
-- **Step 2 (domínio) criado:** `FillUp`, parser de valor/litros (ISO 4217) e `FillUpValidator`
-  (VAL-01..VAL-12) com testes unitários puros — ver `docs/testing-playbook.md`.
-- **Sem Room/telas do MVP ainda.** Próximo passo: Step 3 da sequência de implementação
+- **Boilerplate created (Step 1/S1):** Gradle/Android project (Kotlin + Compose, API 36) with an
+  initial screen; build (`assembleDebug`), tests, and lint run on the scaffold.
+- **Step 2 (domain) created:** `FillUp`, amount/liters parser (ISO 4217), and `FillUpValidator`
+  (VAL-01..VAL-12) with pure unit tests — see `docs/testing-playbook.md`.
+- **No Room/MVP screens yet.** Next step: implementation sequence Step 3
   (Room `fill_up` + `FillUpRepository`).
 
 ## Roadmap
 
-1. **MVP (task 001):** registrar/listar/editar/excluir abastecimento com foto da NF e GPS.
-2. Estacionados conscientemente (sem compromisso de data): exibição/conversão multimoeda,
-   estratégia de backup, migrações de schema — ver "Known Technical Debt" no `AGENTS.md`.
+1. **MVP (task 001):** record/list/edit/delete a fill-up with receipt photo and GPS.
+2. Consciously parked (no committed date): multi-currency display/conversion,
+   backup strategy, schema migrations — see "Known Technical Debt" in `AGENTS.md`.
 
 ## Documentation
 
 | Document | Purpose |
 | :--- | :--- |
-| `AGENTS.md` | Regras vinculantes para humano + IA (fronteiras, doc-sync, convenções) |
-| `CHANGELOG.md` | Histórico de mudanças (Keep a Changelog + SemVer) |
-| `docs/data-model-decisions.md` | Decisões travadas do modelo de dados (dinheiro, GPS, foto, validações) |
-| `docs/lessons.md` | Lições duráveis de debugging/engenharia |
-| `docs/coding-standards.md` | Convenções Kotlin/Compose e checklist pré-commit |
-| `docs/testing-playbook.md` | Taxonomia de testes, matriz VAL→teste e checklist de regressão |
-| `docs/adr/0001-native-android-offline-no-account.md` | ADR-0001: Android nativo, offline, sem conta/servidor |
-| `docs/adr/0002-store-amount-in-local-currency.md` | ADR-0002: valor na moeda do local, sem converter na entrada |
-| `docs/adr/0003-receipt-photo-in-public-gallery.md` | ADR-0003: foto da NF na galeria via MediaStore (`_id`) |
-| `tasks/001-registrar-abastecimento/spec.md` | Spec do MVP (fluxo, validações VAL-01..VAL-12, aceitação) |
-| `tasks/001-registrar-abastecimento/backlog.md` | Stories S1–S9 do MVP |
-| `tasks/001-registrar-abastecimento/implementation-sequence.md` | Sequência passo a passo, cada um com "Done when" |
+| `AGENTS.md` | Binding rules for humans + AI (boundaries, doc-sync, conventions) |
+| `CHANGELOG.md` | Change history (Keep a Changelog + SemVer) |
+| `docs/data-model-decisions.md` | Locked data-model decisions (money, GPS, photo, validations) |
+| `docs/lessons.md` | Durable debugging/engineering lessons |
+| `docs/coding-standards.md` | Kotlin/Compose conventions and pre-commit checklist |
+| `docs/testing-playbook.md` | Test taxonomy, VAL→test matrix, and regression checklist |
+| `docs/adr/0001-native-android-offline-no-account.md` | ADR-0001: native Android, offline, no account/server |
+| `docs/adr/0002-store-amount-in-local-currency.md` | ADR-0002: amount stored in local currency, no conversion on entry |
+| `docs/adr/0003-receipt-photo-in-public-gallery.md` | ADR-0003: receipt photo in public gallery via MediaStore (`_id`) |
+| `tasks/001-registrar-abastecimento/spec.md` | MVP spec (flow, validations VAL-01..VAL-12, acceptance) |
+| `tasks/001-registrar-abastecimento/backlog.md` | MVP stories S1–S9 |
+| `tasks/001-registrar-abastecimento/implementation-sequence.md` | Step-by-step sequence, each with "Done when" |
 
 ## Contributing
 
-Projeto pessoal, desenvolvido solo com assistência de IA. Antes de contribuir, leia o
-[`AGENTS.md`](AGENTS.md) — regras de arquitetura, idioma (código/commits em inglês; docs e UI em
-pt-BR) e a regra de **doc-sync como parte do "Done"**. Não adicionar dependência nova sem aprovação.
+Personal project, developed solo with AI assistance. Before contributing, read
+[`AGENTS.md`](AGENTS.md) — architecture rules, language rule (code/commits in English; docs in
+English; UI strings may be pt-BR), and the **doc-sync as part of Done** rule. Do not add a new
+dependency without approval.
 
 ## License
 
-A definir (ver "Known Technical Debt" no `AGENTS.md`).
+To be defined (see "Known Technical Debt" in `AGENTS.md`).

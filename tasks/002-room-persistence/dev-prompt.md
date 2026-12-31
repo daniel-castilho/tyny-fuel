@@ -1,8 +1,8 @@
-# Dev Prompt — Implementar o Step 3 (Persistência Room)
+# Dev Prompt — Implement Step 3 (Room Persistence)
 
-> Cole este prompt (com o pacote inteiro) para o agente desenvolvedor. Ele é autossuficiente:
-> o dev não precisa do histórico da conversa. Arquivos-base do repo: `AGENTS.md` (regras),
-> `docs/data-model-decisions.md` (modelo), `docs/coding-standards.md`, `docs/testing-playbook.md`.
+> Paste this prompt (with the whole package) to the developer agent. It is self-contained:
+> the dev does not need conversation history. Base repo files: `AGENTS.md` (rules),
+> `docs/data-model-decisions.md` (model), `docs/coding-standards.md`, `docs/testing-playbook.md`.
 
 ---
 
@@ -74,7 +74,7 @@ bash scripts/check-boundaries.sh --self-test
    `feat(data): add Room persistence and FillUpRepository (Step 3)`.
    Do **not** push or tag unless the human explicitly asks.
 
-## Stop conditions (perguntar antes de prosseguir)
+## Stop conditions (ask before proceeding)
 
 - KSP/Room version resolution conflicting with the pinned Kotlin/Gradle;
 - any perceived need to change the schema, the repository contract, or Step 2 behavior;

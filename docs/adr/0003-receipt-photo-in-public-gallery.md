@@ -1,45 +1,51 @@
-# ADR 0003: Receipt photo in the public gallery via MediaStore, referenced by `_id`
+# ADR-0003 — Receipt photo in the public gallery via MediaStore, storing the `_id`
 
-- **Status:** accepted
-- **Date:** 2026-12-30
-- **Epic:** 1 (Registrar abastecimento)
+- **Status:** Accepted
+- **Date:** 2026-05-08
+- **Deciders:** Daniel (product/owner) + architecture support
 
 ## Context
 
-O requisito central: "permitir que eu tire uma foto da NF e armazene isso", com a foto acessível
-depois pelo próprio usuário. Opções de armazenamento no Android: arquivos internos do app
-(`filesDir`), galeria pública via MediaStore, ou nuvem/conta. Também importa **como referenciar** a
-foto no banco: pela `Uri` completa ou pelo `_id` do MediaStore.
+Each fill-up can have a **receipt photo** as proof. The photo must be viewable outside the
+app (gallery) and the capture must not be fragile on Android 16 (scoped storage,
+permissions, save/discard). The app is offline (ADR-0001).
 
 ## Decision
 
-Gravar a foto da NF na **galeria pública** via MediaStore, em `Pictures/Abastecimento`, e guardar no
-Room apenas o **`photoMediaId` (o `_id` do MediaStore)** + `photoDisplayName`. Fluxo: CameraX →
-temporário no `cacheDir` → redimensionar (máx. 1600 px, JPEG q80) → inserir com `IS_PENDING = 1` →
-publicar (`IS_PENDING = 0`) **no salvar**, já com o registro. Descartar/cancelar apaga o pendente
-(sem arquivos órfãos). Alternativa de entrada: `PickVisualMedia` da galeria do sistema.
+- Save the photo to the **public gallery** via **MediaStore**, collection `Pictures/` in the
+  relative path `Pictures/Abastecimento` (visible in the "Abastecimento" album). MIME `image/jpeg`.
+- Persist in the record the **`_id`** from MediaStore (`photoMediaId`, `Long`) and the
+  `photoDisplayName`; **never** the raw content `Uri` as identity (fragile across
+  permission/provider changes).
+- **Capture flow (atomic, no orphans):** CameraX captures to a temporary file in `cacheDir` →
+  resize (max 1600 px, JPEG quality 80) → insert into MediaStore with `IS_PENDING = 1` →
+  on "Save" publish (`IS_PENDING = 0`) and store the `_id`. Cancel/discard removes the pending item.
+  Alternative: `PickVisualMedia` (system gallery, no storage permission).
+- **Deletion:** deleting the fill-up record **does not** delete the photo by default (unchecked
+  checkbox in the dialog). Deleting the file in the gallery does not break the record: the detail
+  shows "Receipt not found in gallery" + "Attach another".
+- **Viewing:** open with `ACTION_VIEW` (native system viewer, zoom/pan) — no image/maps SDK.
 
-## Rejected
+## Rationale
 
-- **Armazenamento interno (`filesDir`):** a foto some se o app for desinstalado e não é acessível
-  pelo usuário fora do app — ruim para um comprovante que o dono quer ver/guardar.
-- **Guardar a `Uri` (`content://…`) como identidade:** URIs são frágeis (permissões concedidas,
-  re-registro do provider); o `_id` é a chave estável do MediaStore.
-- **Nuvem/conta:** fora do desenho offline/sem conta (ADR-0001).
+- **Public gallery** meets the expectation of "seeing the receipt outside the app" and Android's
+  sharing/backup.
+- **`_id` as key** is stable within MediaStore; the `content://` URI is resolved on demand.
+- **`IS_PENDING` + temp in cache** avoids orphan photos when the user gives up on saving and
+  avoids exposing an incomplete file.
+- **Resize/quality** controls storage (long receipts) with no noticeable visual loss.
 
 ## Consequences
 
-**Positive**
+- **Positive:** photo accessible in the gallery; robust flow (no orphans); record remains valid even
+  without media.
+- **Negative / trade-offs:** depends on MediaStore (Android-specific behavior to smoke-test on S22/API 36);
+  deleting the record does not garbage-collect the photo (deliberate decision, avoids accidental loss).
+- **Revisit if:** a "clean up orphan photos" or in-app "private backup" feature is created — reassess
+  deletion policy and storage.
 
-- A nota é um arquivo real do usuário (`Pictures/Abastecimento`), visível em qualquer app de fotos,
-  inclusive após desinstalar o Tiny Fuel.
-- Publicar só no salvar elimina lixo de fotos pendentes de formulários abandonados.
-- Excluir um abastecimento **não** apaga a foto por padrão (checkbox desmarcado no diálogo) — o
-  comprovante sobrevive ao registro, se o usuário quiser.
+## References
 
-**Negative / trade-offs**
-
-- Se o usuário apagar a foto da galeria, o registro fica com uma referência quebrada: a UI trata
-  isso como estado esperado ("Nota não encontrada na galeria" + "Anexar outra"), nunca como erro fatal.
-- Dependência da semântica do MediaStore no Android 16 (scoped storage, `IS_PENDING`) — risco
-  conhecido e concentrado no adapter de `data/`.
+- `docs/data-model-decisions.md` §5
+- `tasks/001-registrar-abastecimento/spec.md` (photo flow and acceptance criteria)
+- ADR-0001 (offline)

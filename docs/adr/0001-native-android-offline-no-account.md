@@ -1,45 +1,48 @@
-# ADR 0001: Native Android (Kotlin), offline, no account, no server
+# ADR-0001 — Native Android, offline, no account/server
 
-- **Status:** accepted
-- **Date:** 2026-12-30
-- **Epic:** 1 (Registrar abastecimento)
+- **Status:** Accepted
+- **Date:** 2026-05-08
+- **Deciders:** Daniel (product/owner) + architecture support
 
 ## Context
 
-O uso é pessoal e simples: registrar abastecimentos do próprio veículo num aparelho só (Galaxy S22,
-Android 16), possivelmente em locais com sinal ruim (estrada, posto rural). O requisito ativo é
-"muito simples mesmo": registrar km, valor, litros, foto da nota fiscal e o GPS do posto.
-
-Alternativas consideradas: app web/PWA aberto no navegador; framework multiplataforma
-(React Native/Expo, Flutter); app com backend (conta + servidor + sincronização).
+Tiny Fuel records vehicle fuel fill-ups (odometer, amount, liters, date/time, receipt photo,
+and gas station GPS). The dominant use happens at the station, with intermittent connectivity,
+on a personal device (reference: Galaxy S22, Android 16). The project is personal, solo,
+with no expectation of multi-device or collaboration.
 
 ## Decision
 
-Construir **Android nativo em Kotlin + Jetpack Compose (Material 3)**, **100% offline e local-first**:
-sem conta/login, sem servidor, **sem permissão de `INTERNET`**. Persistência local com Room (SQLite);
-foto na galeria pública via MediaStore. Aparelho de referência: Galaxy S22, Android 16 (API 36),
-com `minSdk 26` previsto.
+- **Native Android** app in **Kotlin + Jetpack Compose** (Material 3), single `app` module.
+- **Local-first/offline:** persistence in **Room (SQLite)** on the device. No account, no login,
+  no backend, no synchronization, and **no `INTERNET` permission**.
+- Architecture in three packages with inward dependencies: `domain/` (pure Kotlin) ← `data/`
+  (Room/adapters) and `ui/` (Compose) → `domain/`.
+- Minimum platform `minSdk 26`, target/compile 36 (Android 16).
 
-## Rejected
+## Rationale
 
-- **PWA/web app:** câmera, GPS preciso e MediaStore no Android são piores/mais limitados no navegador;
-  exige hospedagem (servidor) só para servir o app.
-- **Multiplataforma (Expo/Flutter):** abstração sem ganho — o alvo é um único aparelho Android; perde
-  acesso direto às APIs corretas do Android 16 (CameraX, MediaStore `IS_PENDING`, edge-to-edge).
-- **Com backend/conta:** cadastro, servidor e sincronização são exatamente o peso que o requisito
-  rejeita; backup/sync ficam adiados conscientemente (ver dívida técnica no `AGENTS.md`).
+- **Offline is a real requirement**, not a nice-to-have: registering at the station cannot depend on
+  network. Local-first removes an entire class of failures and complexity.
+- **No account/server** eliminates auth, LGPD/sensitive-data backend, hosting, and sync cost — none of it
+  is needed for a single-user personal record.
+- **Native + Compose** gives direct access to camera (CameraX), gallery (MediaStore), and location
+  (FusedLocation) with good Android 16 integration; the KMP option was rejected (overhead with no gain
+  since there is no second platform).
+- **Pure-Kotlin `domain/`** keeps validation/calculation testable on the JVM without an emulator and
+  enforces the "thin UI" rule.
 
 ## Consequences
 
-**Positive**
+- **Positive:** works with no signal; simple privacy (data never leaves the device); fast tests in
+  `domain/`; low cost (no infra).
+- **Negative / trade-offs:** no multi-device backup/sync (deferred, see debt in `AGENTS.md`); no
+  automatic sharing; Android-only.
+- **Revisit if:** there is a real need for backup/sync or a second platform — at that point reconsider
+  an export/backup layer or KMP, without breaking the pure `domain/`.
 
-- Melhor integração com câmera/galeria/GPS do Android 16; funciona sem sinal nenhum.
-- Superfície mínima: sem rede não há vazamento de dados por rede; nada para manter no ar.
-- Distribuição simples: um APK/AAB sideloadável, sem infraestrutura.
+## References
 
-**Negative / trade-offs**
-
-- Os dados vivem e morrem no aparelho: trocar de celular sem backup perde o histórico (adiado por
-  decisão explícita — registrado como dívida técnica, não esquecimento).
-- iOS fica fora; portar depois significaria reescrever a camada de plataforma.
-- Sem telemetria/servidor, crashes só são visíveis pelo próprio uso no aparelho.
+- `README.md` (stack and architecture)
+- `AGENTS.md` (domain purity and no-network rules)
+- `docs/data-model-decisions.md`

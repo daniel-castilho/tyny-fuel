@@ -1,48 +1,50 @@
-# ADR 0002: Store the amount in the local currency, without converting on entry
+# ADR-0002 — Store amount in the local currency, with no conversion on entry
 
-- **Status:** accepted
-- **Date:** 2026-12-30
-- **Epic:** 1 (Registrar abastecimento)
+- **Status:** Accepted
+- **Date:** 2026-05-08
+- **Deciders:** Daniel (product/owner) + architecture support
 
 ## Context
 
-O usuário está no Canadá e os valores de entrada são **CAD**. Mas abastecimentos futuros podem
-acontecer em outros países/moedas (viagens). A regra definida: "vai ter que armazenar na moeda do
-local, depois eu escolho em qual moeda eu converto o valor."
-
-Converter na entrada destruiria informação de forma irreversível (taxa do dia, arredondamento) e
-misturaria moedas diferentes num único número. Decisão sobre **exibição**/conversão fica para depois.
+A fill-up happens in the country where the user is (today Canada, `CAD`). The value
+typed is the **receipt amount**. Converting to a "base" currency on entry would require an
+exchange rate at the exact moment, a network/source dependency, and would introduce rounding error —
+and the app is offline with no server (ADR-0001).
 
 ## Decision
 
-Persistir cada valor como **`amountMinor: Long` + `currencyCode: String` (ISO 4217)**, na moeda em
-que o abastecimento aconteceu — **sem conversão no momento da entrada**. Default hoje: `"CAD"`.
+- Persist the amount as `amountMinor` (**minor units** of the local currency, `Long`) +
+  `currencyCode` (**ISO 4217**, `String`). Example: CAD 245.50 → `amountMinor = 24550`,
+  `currencyCode = "CAD"`. Initial default `CAD`.
+- **No conversion on entry.** The Source of Truth is the value in the currency of the place where the
+  fuel was purchased.
+- The minor-unit **exponent comes from the currency** (ISO 4217): CAD/USD/BRL = 2, JPY = 0, KWD = 3
+  etc. The text↔`Long` conversion uses the stored currency's exponent.
+- **Input boundary:** the only use of `BigDecimal` is parsing typed text (accepts `,`/`.`,
+  scale by exponent with `HALF_UP`) producing the `Long`. No `Float`/`Double` for money.
+- Any **conversion is a future display calculation**, chosen by the user (display currency/rate
+  decided later), and **never overwrites** the stored record. Derived fields (price/liter) are
+  not stored.
 
-- O expoente (quantidade de casas) vem da moeda pelo ISO 4217 (CAD/USD/BRL = 2, JPY = 0, KWD = 3),
-  nunca de um "×100 centavos" fixo.
-- O parse da digitação (`BigDecimal`, aceitando `,` ou `.`) existe só na fronteira de entrada, para
-  produzir o `Long` em unidades mínimas.
-- Qualquer conversão futura é **cálculo de exibição** (moeda escolhida pelo usuário + taxa), nunca
-  alteração do registro gravado.
+## Rationale
 
-## Rejected
-
-- **Converter tudo para CAD na entrada:** perda irreversível de precisão/dado; impede responder
-  "quanto gastei nos EUA?" no futuro.
-- **Guardar o texto formatado (`"245,50"`):** parse frágil dependente de locale; impossibilita somas.
-- **`amount: Double`/`Float`:** erro de representação binária em dinheiro somado ao longo de anos.
+- **Fidelity to the receipt:** the stored value is exactly what was paid, auditable.
+- **Offline-compatible:** no exchange-rate dependency on save.
+- **Evolution-safe:** storing `currencyCode` + `amountMinor` (with correct exponent) allows, in the
+  future, summing by currency or converting for display without migrating the original fact.
+- **Numeric precision:** integer minor units + `BigDecimal` only at the edge eliminates
+  floating-point rounding.
 
 ## Consequences
 
-**Positive**
+- **Positive:** exact, offline record; simple multi-currency-ready schema (no rework) for display.
+- **Negative / trade-offs:** summing "total spent" across mixed currencies requires conversion at
+  read time (deferred decision); UI must format by `currencyCode` exponent.
+- **Revisit if:** a future "consolidated total in currency X" report becomes a priority — then define
+  rate source and display currency (display calculation, never mutation of the record).
 
-- Registro fiel e auditável: o valor gravado é exatamente o da nota, na moeda da nota.
-- Multimoeda futuro **sem migração de schema**: basta exibir/convertendo na leitura.
-- Sinergia com o GPS já gravado (`latitude`/`longitude`): a moeda do local poderá ser inferida em
-  viagens, pré-preenchendo a `currencyCode`.
+## References
 
-**Negative / trade-offs**
-
-- Totais entre moedas diferentes não são somáveis diretamente: qualquer resumo agregado precisará
-  de uma taxa (hoje: enquanto tudo for CAD, some-se só dentro da mesma `currencyCode`).
-- A UI de entrada precisa saber a moeda corrente (default CAD) e o seu expoente.
+- `docs/data-model-decisions.md` §2
+- ADR-0001 (offline, no server)
+- `tasks/001-registrar-abastecimento/spec.md` (VAL-03/VAL-08/VAL-11)

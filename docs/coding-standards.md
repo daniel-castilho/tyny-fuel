@@ -1,90 +1,90 @@
 # Coding Standards — Kotlin / Jetpack Compose (Tiny Fuel)
 
-Convenções do dia a dia, já sobre o scaffold real (Steps 1–2). Testes: ver
-`docs/testing-playbook.md` (e a seção 7 abaixo).
+Day-to-day conventions, based on the real scaffold (Steps 1–2). For tests, see
+`docs/testing-playbook.md` (and section 7 below).
 
-## 1. Tooling & versões (fonte única: `gradle/libs.versions.toml`)
+## 1. Tooling & versions (single source: `gradle/libs.versions.toml`)
 
-| Peça | Versão travada no scaffold |
+| Piece | Version locked in the scaffold |
 | :--- | :--- |
-| JDK (build) | 17+ (CI usa Temurin 17; desenvolvimento local pode usar 21) |
+| JDK (build) | 17+ (CI uses Temurin 17; local development may use 21) |
 | Gradle (wrapper) | 8.13 |
 | Android Gradle Plugin | 8.13.0 |
-| Kotlin | 2.2.20 (+ plugin Compose) |
+| Kotlin | 2.2.20 (+ Compose plugin) |
 | Jetpack Compose | BOM 2025.09.00 (Material 3) |
 | SDK | compileSdk/targetSdk 36 (Android 16), minSdk 26 |
 
-- Dependência ou versão nova **somente via `gradle/libs.versions.toml`** — e só com aprovação
-  (regra 3 do `AGENTS.md`). Nada de versão solta no `build.gradle.kts`.
-- Dependências já aprovadas no desenho, ainda não adicionadas (entram nos seus Steps):
+- A new dependency or version **only via `gradle/libs.versions.toml`** — and only with approval
+  (`AGENTS.md` rule 3). No inline versions in `build.gradle.kts`.
+- Dependencies already approved in the design, not added yet (they come in their steps):
   Room (Step 3), CameraX + `PickVisualMedia` (Step 6), FusedLocation (Step 7).
 
-## 2. Estrutura de pacotes
+## 2. Package structure
 
 ```
 app/src/main/java/com/danielcastilho/tinyfuel/
-├── domain/   # Kotlin puro: FillUp, FillUpValidator (VAL-01..VAL-12), parsing.
+├── domain/   # Pure Kotlin: FillUp, FillUpValidator (VAL-01..VAL-12), parsing.
 │             #   ZERO android.*, Compose, Room, CameraX, Play Services.
-├── data/     # Room, repositório (impl), adapters de captura (CameraX/MediaStore, GPS).
-└── ui/       # Compose: telas + ViewModels finos + UiState.
+├── data/     # Room, repository (impl), capture adapters (CameraX/MediaStore, GPS).
+└── ui/       # Compose: screens + thin ViewModels + UiState.
 ```
 
-Dependência aponta para dentro: `ui` → `domain` ← `data`. A entity do Room não sai de `data/`.
+Dependencies point inward: `ui` → `domain` ← `data`. The Room entity never leaves `data/`.
 
-## 3. Naming & estilo Kotlin
+## 3. Naming & Kotlin style
 
-- 4 espaços, sem tabs; `kotlin.code.style=official` já está no `gradle.properties`.
-- Tipos `PascalCase`; telas `*Screen`; ViewModels `*ViewModel`; arquivo = tipo principal.
-- Sem import wildcard em `domain/`/`data/`; em `ui/` (Compose), os wildcards usuais de layout/Material 3 são tolerados.
-- Zero número mágico: limites das regras VAL-06..VAL-12 e expoentes de moeda são constantes nomeadas no `domain/`.
-- Comentário explica o **porquê**; KDoc só onde a finalidade não é óbvia pelo nome.
-- Identificadores, comentários e mensagens de commit em **inglês** (docs e UI em pt-BR).
+- 4 spaces, no tabs; `kotlin.code.style=official` is already set in `gradle.properties`.
+- Types `PascalCase`; screens `*Screen`; ViewModels `*ViewModel`; file = main type.
+- No wildcard imports in `domain/`/`data/`; in `ui/` (Compose), the usual Material 3/layout wildcards are tolerated.
+- Zero magic numbers: limits for VAL-06..VAL-12 rules and currency exponents are named constants in `domain/`.
+- Comments explain **why**; KDoc only where the purpose is not obvious from the name.
+- Identifiers, comments, and commit messages in **English** (UI strings may be pt-BR; docs are 100% English).
 
-## 4. Domínio (regras que não se negociam)
+## 4. Domain (non-negotiable rules)
 
-- `FillUpValidator` é Kotlin puro e determinístico: recebe o rascunho (e o último KM / o `MAX`
-  excluindo o próprio `id` na edição) e devolve erros bloqueantes × avisos de confirmação.
-- Dinheiro: `BigDecimal` **só** na fronteira de parse (aceitar `,`/`.`), produzindo
-  `amountMinor: Long` + `currencyCode` (expoente ISO 4217 da moeda). Nada de `Float`/`Double` para dinheiro.
-- Litros em `litersMilli: Long`; KM `Int`; instantes em UTC millis (`Long`).
-- Campos derivados (preço/litro etc.) são calculados, nunca persistidos.
+- `FillUpValidator` is pure Kotlin and deterministic: it receives the draft (and the last odometer / the
+  `MAX` excluding the record's own `id` on edit) and returns blocking errors × confirmation warnings.
+- Money: `BigDecimal` **only** at the parse boundary (accept `,`/`.`), producing
+  `amountMinor: Long` + `currencyCode` (ISO 4217 exponent for the currency). No `Float`/`Double` for money.
+- Liters in `litersMilli: Long`; odometer `Int`; instants in UTC millis (`Long`).
+- Derived fields (price/liter etc.) are computed, never persisted.
 
 ## 5. UI (Compose/Material 3)
 
-- Tela = função de estado + eventos; ViewModel orquestra; regra/validação vivem fora da tela.
-- `UiState` imutável (`data class` + `copy`); estado salvo sobrevive à rotação (ViewModel/SavedStateHandle).
-- Teclados corretos por campo (`KeyboardType.Number`/`Decimal`, IME `Next` encadeado);
-  rodapé com Salvar usa `navigationBarsPadding()` + `imePadding()` (edge-to-edge, Android 16).
-- Foto/GPS são estados (`PhotoState`/`LocationState`) e **nunca** bloqueiam o Salvar.
+- Screen = state function + events; ViewModel orchestrates; rules/validation live outside the screen.
+- Immutable `UiState` (`data class` + `copy`); saved state survives rotation (ViewModel/SavedStateHandle).
+- Correct keyboards per field (`KeyboardType.Number`/`Decimal`, chained `Next` IME);
+  footer with Save uses `navigationBarsPadding()` + `imePadding()` (edge-to-edge, Android 16).
+- Photo/GPS are states (`PhotoState`/`LocationState`) and **never** block Save.
 
-## 6. Erros, logs & privacidade
+## 6. Errors, logs & privacy
 
-- Nunca logar lat/lng precisa, URI/nome de foto ou valores monetários em build release.
-- Falha de captura (câmera, mídia, GPS) degrada para `null`/`Failed`/`Missing` com caminho de
-  recuperação ("Anexar outra", "recapturar"), nunca para crash nem bloqueio do salvamento.
-- Sem `INTERNET`, sem segredos no repo; permissões mínimas e sob demanda (câmera só ao fotografar).
+- Never log precise lat/lng, photo URI/name, or monetary values in release builds.
+- Capture failure (camera, media, GPS) degrades to `null`/`Failed`/`Missing` with a recovery path
+  ("Attach another", "recapture"), never to a crash nor to blocking save.
+- No `INTERNET`, no secrets in the repo; minimal permissions, on demand (camera only when photographing).
 
-## 7. Testes (resumo — detalhe em `docs/testing-playbook.md`)
+## 7. Tests (summary — detail in `docs/testing-playbook.md`)
 
-- **Domínio (JUnit, sem Android):** `FillUpValidator` VAL-01..VAL-12 e parsing; nome do teste cita o ID da regra.
-- **Repositório/Room:** banco em memória. **UI:** estados de campo/foto/GPS. **Smoke:** S22/Android 16.
-- Nunca enfraquecer teste válido para fazer a mudança passar; `./gradlew test` + `lint` verdes antes de concluir.
+- **Domain (JUnit, no Android):** `FillUpValidator` VAL-01..VAL-12 and parsing; test name cites the rule ID.
+- **Repository/Room:** in-memory database. **UI:** field/photo/GPS states. **Smoke:** S22/Android 16.
+- Never weaken a valid test to make a change pass; `./gradlew test` + `lint` green before finishing.
 
-## 8. Documentação & versionamento
+## 8. Documentation & versioning
 
-- Doc-sync como parte do "Done" (mapa manual no `AGENTS.md`): modelo/validação → `docs/data-model-decisions.md`;
-  fluxo → spec da task; marco → `README.md`/`CHANGELOG.md`/`AGENTS.md`.
-- Conventional Commits em inglês (`feat(fill-up): ...`), commits pequenos.
-- **Não dar push nem criar tag sem o humano pedir.**
+- Doc-sync as part of "Done" (manual map in `AGENTS.md`): model/validation → `docs/data-model-decisions.md`;
+  flow → task spec; milestone → `README.md`/`CHANGELOG.md`/`AGENTS.md`.
+- Conventional Commits in English (`feat(fill-up): ...`), small commits.
+- **Do not push or create a tag without the human asking.**
 
 ## Quick pre-commit checklist
 
-- [ ] `bash scripts/check-boundaries.sh` **e** `--self-test` PASS (domínio puro)
-- [ ] Nenhuma dependência nova sem aprovação; versões só em `gradle/libs.versions.toml`
-- [ ] Sem import wildcard fora do `ui/`; layout segue `domain/` `data/` `ui/`
-- [ ] Invariante/validação no `domain/` (não na tela); limites VAL como constantes nomeadas
-- [ ] Room entity não vazou para `ui/`/`domain/`; `BigDecimal` só no parse
-- [ ] Foto/GPS continuam nunca-bloqueantes; nenhum log sensível no diff
-- [ ] Teste para o comportamento novo (VAL-xx no nome, quando for regra de validação)
-- [ ] `./gradlew test lint assembleDebug` verdes
-- [ ] Doc-sync feita (CHANGELOG/README/AGENTS e, se aplicável, data-model/spec)
+- [ ] `bash scripts/check-boundaries.sh` **and** `--self-test` PASS (pure domain)
+- [ ] No new dependency without approval; versions only in `gradle/libs.versions.toml`
+- [ ] No wildcard import outside `ui/`; layout follows `domain/` `data/` `ui/`
+- [ ] Invariant/validation in `domain/` (not in the screen); VAL limits as named constants
+- [ ] Room entity did not leak to `ui/`/`domain/`; `BigDecimal` only in parsing
+- [ ] Photo/GPS remain never-blocking; no sensitive log in the diff
+- [ ] Test for the new behavior (VAL-xx in the name when it is a validation rule)
+- [ ] `./gradlew test lint assembleDebug` green
+- [ ] Doc-sync done (CHANGELOG/README/AGENTS and, if applicable, data-model/spec)

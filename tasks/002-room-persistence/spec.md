@@ -1,54 +1,54 @@
-# Technical Specification — Persistência Room (Step 3 / S2)
+# Technical Specification — Room Persistence (Step 3 / S2)
 
 **Status:** Ready for Implementation
-**Epic:** 1 — Registrar abastecimento (`tasks/001-registrar-abastecimento/`)
+**Epic:** 1 — Record fill-up (`tasks/001-registrar-abastecimento/`)
 **Companions:** `backlog.md` · `implementation-sequence.md` · `dev-prompt.md`
-**Pré-requisitos concluídos:** Step 1 (scaffold, commit `49f7848`) · Step 2 (domínio, commit `c21c9e2`, CI verde)
+**Prerequisites completed:** Step 1 (scaffold, commit `49f7848`) · Step 2 (domain, commit `c21c9e2`, green CI)
 
-**Fontes da verdade (ler antes de implementar):** `AGENTS.md` ·
-`docs/data-model-decisions.md` (§1–§8) · `docs/adr/0002` (moeda local) ·
-`docs/adr/0003` (foto por `_id`) · `tasks/001-registrar-abastecimento/spec.md`
+**Sources of truth (read before implementing):** `AGENTS.md` ·
+`docs/data-model-decisions.md` (§1–§8) · `docs/adr/0002` (local currency) ·
+`docs/adr/0003` (photo by `_id`) · `tasks/001-registrar-abastecimento/spec.md`
 
 ---
 
 ## 1. Purpose & Scope
 
-### In Scope (este pacote)
+### In Scope (this package)
 
-- Tabela Room `fill_up` (schema v1) exatamente conforme `docs/data-model-decisions.md` §1.
-- Porta de persistência no domínio: `FillUpRepository` (interface em `domain/`).
-- Implementação Room em `data/`: `FillUpEntity`, `FillUpDao`, `AppDatabase`,
-  `RoomFillUpRepository` e o mapeamento entity↔domínio.
-- Testes: round-trip dos mappers em JVM e teste instrumentado com banco Room em memória.
+- Room `fill_up` table (schema v1) exactly as per `docs/data-model-decisions.md` §1.
+- Domain persistence port: `FillUpRepository` (interface in `domain/`).
+- Room implementation in `data/`: `FillUpEntity`, `FillUpDao`, `AppDatabase`,
+  `RoomFillUpRepository`, and entity↔domain mapping.
+- Tests: mapper round-trip in JVM and instrumented test with in-memory Room database.
 
-### Out of Scope (não implementar agora)
+### Out of Scope (do not implement now)
 
-UI/telas, foto (CameraX/MediaStore), GPS, migrações de schema, backup, `Flow`/observables no
-repositório, frameworks de DI, múltiplas entidades/veículos, qualquer dependência fora da lista
-aprovada na §5, e qualquer alteração de comportamento já travado nos Steps 1–2.
+UI/screens, photo (CameraX/MediaStore), GPS, schema migrations, backup, `Flow`/observables in
+the repository, DI frameworks, multiple entities/vehicles, any dependency outside the list
+approved in §5, and any behavior change already locked in Steps 1–2.
 
 ---
 
-## 2. Decisões herdadas (não reabrir)
+## 2. Inherited decisions (do not reopen)
 
-| Decisão | Fonte |
+| Decision | Source |
 | :--- | :--- |
-| Entidade única `fill_up`; derivados **não** se armazenam; sem `UNIQUE(filledAt, odometerKm)` | data-model §1 |
-| Dinheiro: `amountMinor` + `currencyCode` ISO 4217 **sem conversão na entrada** (default CAD; JPY=0, KWD=3…) | data-model §2 · ADR-0002 |
-| Litros em `litersMilli`; KM `Int`; instantes UTC millis | data-model §3–§4 |
-| Monotonicidade do KM é validação de domínio, **não** constraint de banco | data-model §4 |
-| Foto por `photoMediaId` (`_id` MediaStore); GPS anulável | data-model §5–§6 · ADR-0003 |
-| `domain/` é Kotlin puro; a Room entity **não vaza** para `domain/`/`ui/` | `AGENTS.md` regra 1–2 |
+| Single `fill_up` entity; derived fields are **not** stored; no `UNIQUE(filledAt, odometerKm)` | data-model §1 |
+| Money: `amountMinor` + `currencyCode` ISO 4217 **with no conversion on entry** (default CAD; JPY=0, KWD=3…) | data-model §2 · ADR-0002 |
+| Liters in `litersMilli`; odometer `Int`; instants UTC millis | data-model §3–§4 |
+| Odometer monotonicity is a domain validation, **not** a DB constraint | data-model §4 |
+| Photo by `photoMediaId` (MediaStore `_id`); nullable GPS | data-model §5–§6 · ADR-0003 |
+| `domain/` is pure Kotlin; the Room entity **must not leak** to `domain/`/`ui/` | `AGENTS.md` rules 1–2 |
 
 ---
 
-## 3. Solução técnica
+## 3. Technical solution
 
 ### 3.1 Schema (`data/FillUpEntity.kt`)
 
-Uma `@Entity(tableName = "fill_up")`, índices em `filledAt` e `odometerKm`:
+One `@Entity(tableName = "fill_up")`, indexes on `filledAt` and `odometerKm`:
 
-| Coluna (entity) | Tipo Room/Kotlin | Default | Espelha (`FillUp` domínio) |
+| Column (entity) | Room/Kotlin type | Default | Mirrors (`FillUp` domain) |
 | :--- | :--- | :--- | :--- |
 | `id` | `Long` PK auto-generate | `0` | `id` |
 | `odometerKm` | `Int` | — | `odometerKm` |
@@ -64,114 +64,114 @@ Uma `@Entity(tableName = "fill_up")`, índices em `filledAt` e `odometerKm`:
 | `locationCapturedAt` | `Long?` | `null` | `locationCapturedAtMillis` |
 | `createdAt` / `updatedAt` | `Long` | `0` | `createdAtMillis` / `updatedAtMillis` |
 
-### 3.2 Contrato do repositório (`domain/FillUpRepository.kt`)
+### 3.2 Repository contract (`domain/FillUpRepository.kt`)
 
-Interface pura de domínio (somente tipos do `domain/`; nenhum import `androidx.*`/`android.*`):
+Pure domain interface (only `domain/` types; no `androidx.*`/`android.*` imports):
 
 ```kotlin
 interface FillUpRepository {
-    suspend fun add(fillUp: FillUp): Long          // ignora o id de entrada; retorna o gerado
-    suspend fun update(fillUp: FillUp): Boolean    // true se atualizou uma linha
-    suspend fun deleteById(id: Long): Boolean      // true se apagou uma linha
-    suspend fun getById(id: Long): FillUp?         // null se ausente
-    suspend fun listAll(): List<FillUp>            // mais recentes primeiro (filledAt DESC, id DESC)
-    suspend fun maxOdometerKmExcluding(id: Long?): Int?  // null = sem exclusão (criação)
-    suspend fun lastFillUp(): FillUp?              // maior filledAt (desempate: maior id)
+    suspend fun add(fillUp: FillUp): Long          // ignores input id; returns generated id
+    suspend fun update(fillUp: FillUp): Boolean    // true if a row was updated
+    suspend fun deleteById(id: Long): Boolean      // true if a row was deleted
+    suspend fun getById(id: Long): FillUp?         // null if missing
+    suspend fun listAll(): List<FillUp>            // most recent first (filledAt DESC, id DESC)
+    suspend fun maxOdometerKmExcluding(id: Long?): Int?  // null = no exclusion (create)
+    suspend fun lastFillUp(): FillUp?              // greatest filledAt (tiebreak: greatest id)
 }
 ```
 
-Contratos comportamentais:
+Behavioral contracts:
 
-- `add` sempre insere (id auto-gerado); nunca faz upsert silencioso.
-- `update`/`deleteById` refletem linhas afetadas (`> 0`) — `false` para id inexistente, sem exceção.
-- `maxOdometerKmExcluding(null)` = `MAX(odometerKm)` geral; com id = máximo excluindo esse registro
-  (suporte ao VAL-02 na edição). Tabela vazia/sem linhas resultantes → `null`.
-- "Último" = mais recente por `filledAt` (desempate `id DESC`), **não** maior KM — quem precisa do
-  maior KM usa `maxOdometerKmExcluding`.
+- `add` always inserts (auto-generate id); never silently upserts.
+- `update`/`deleteById` reflect affected rows (`> 0`) — `false` for missing id, no exception.
+- `maxOdometerKmExcluding(null)` = overall `MAX(odometerKm)`; with id = maximum excluding that record
+  (support for VAL-02 on edit). Empty table / no resulting rows → `null`.
+- "Last" = most recent by `filledAt` (tiebreak `id DESC`), **not** greatest odometer — whoever needs the
+  greatest odometer uses `maxOdometerKmExcluding`.
 
-### 3.3 DAO e mapeamento (`data/`)
+### 3.3 DAO and mapping (`data/`)
 
-- `FillUpDao`: funções `suspend` com `@Insert` (retorna `Long`), `@Update` (retorna linhas),
-  `@Query` para delete-by-id, get-by-id, listagem ordenada, `MAX(odometerKm)` com exclusão e
+- `FillUpDao`: `suspend` functions with `@Insert` (returns `Long`), `@Update` (returns rows),
+  `@Query` for delete-by-id, get-by-id, ordered list, `MAX(odometerKm)` with exclusion, and
   `getMostRecent` (`ORDER BY filledAt DESC, id DESC LIMIT 1`).
-- Mappers explícitos campo a campo (`FillUp.toEntity()` / `FillUpEntity.toDomain()`, visibilidade
-  `internal`), traduzindo apenas os nomes `*Millis` ↔ colunas (§3.1). Nada de reflection/cópia parcial.
-- `RoomFillUpRepository(dao)` mapeia na entrada e na saída; nenhum tipo de `data/` aparece nas
-  assinaturas públicas do repositório.
+- Explicit field-by-field mappers (`FillUp.toEntity()` / `FillUpEntity.toDomain()`, `internal`
+  visibility), translating only the `*Millis` ↔ column names (§3.1). No reflection/partial copy.
+- `RoomFillUpRepository(dao)` maps on input and output; no `data/` type appears in the
+  public signatures of the repository.
 
-### 3.4 Banco (`data/AppDatabase.kt`)
+### 3.4 Database (`data/AppDatabase.kt`)
 
 - `@Database(entities = [FillUpEntity::class], version = 1, exportSchema = false)`.
-- Factory `AppDatabase.create(context)` usando `context.applicationContext`, nome de arquivo
-  `"tyny-fuel.db"`. Sem builders de migração/destructive fallback neste step (schema nasce v1 e é
-  pré-release; política de migração está adiada no `AGENTS.md`).
+- Factory `AppDatabase.create(context)` using `context.applicationContext`, file name
+  `"tyny-fuel.db"`. No migration/destructive-fallback builders in this step (schema starts at v1 and is
+  pre-release; migration policy is deferred in `AGENTS.md`).
 
 ---
 
-## 4. Arquitetura resultante
+## 4. Resulting architecture
 
 ```
 com.danielcastilho.tinyfuel/
-├── domain/  FillUp.kt · MoneyParser.kt · FillUpValidator.kt · FillUpRepository.kt (novo)
+├── domain/  FillUp.kt · MoneyParser.kt · FillUpValidator.kt · FillUpRepository.kt (new)
 └── data/    FillUpEntity.kt · FillUpDao.kt · AppDatabase.kt ·
-             RoomFillUpRepository.kt · FillUpMappers.kt        (todos novos)
+             RoomFillUpRepository.kt · FillUpMappers.kt        (all new)
 ```
 
-Injeção manual: quem monta o grafo (App/futuro `MainActivity`) chama `AppDatabase.create(ctx)`,
-obtém `fillUpDao()` e constrói `RoomFillUpRepository(dao)`. Sem framework de DI.
+Manual injection: whoever builds the graph (App/future `MainActivity`) calls `AppDatabase.create(ctx)`,
+gets `fillUpDao()`, and builds `RoomFillUpRepository(dao)`. No DI framework.
 
 ---
 
-## 5. Dependências aprovadas (únicas permitidas neste pacote)
+## 5. Approved dependencies (only ones allowed in this package)
 
-Versões **somente** em `gradle/libs.versions.toml`:
+Versions **only** in `gradle/libs.versions.toml`:
 
-| Coordenada | Versão | Uso |
+| Coordinate | Version | Usage |
 | :--- | :--- | :--- |
 | `androidx.room:room-runtime` | 2.7.2 | runtime |
-| `androidx.room:room-ktx` | 2.7.2 | suporte a `suspend` |
-| `androidx.room:room-compiler` | 2.7.2 | via **KSP** (não kapt) |
-| `com.google.devtools.ksp` (plugin) | 2.2.20-2.0.4 | casa com Kotlin 2.2.20 |
-| `androidx.test.ext:junit` | 1.3.0 | somente `androidTest` |
+| `androidx.room:room-ktx` | 2.7.2 | `suspend` support |
+| `androidx.room:room-compiler` | 2.7.2 | via **KSP** (no kapt) |
+| `com.google.devtools.ksp` (plugin) | 2.2.20-2.0.4 | matches Kotlin 2.2.20 |
+| `androidx.test.ext:junit` | 1.3.0 | `androidTest` only |
 
-Pré-requisito de ambiente: **JDK 21** para o Gradle (SDK/JDK do Android Studio).
-**Não** usar JDK instalado mais novo no PATH (ex.: 27) — o Gradle 8.13 travado não o suporta;
-em caso de erro de toolchain, parar e reportar, não trocar versões por conta própria.
+Environment prerequisite: **JDK 21** for Gradle (Android Studio SDK/JDK).
+**Do not** use a newer JDK installed on PATH (e.g., 27) — pinned Gradle 8.13 does not support it;
+on a toolchain error, stop and report, do not swap versions on your own.
 
 ---
 
-## 6. Testes e critérios de aceitação
+## 6. Tests and acceptance criteria
 
-| # | Critério | Verificação |
+| # | Criterion | Verification |
 | :--- | :--- | :--- |
-| A1 | Schema v1 com colunas/índices da §3.1 | Inspeção da entity + build verde |
-| A2 | `add` retorna id gerado; `getById` faz round-trip completo (incl. nulos) | Teste instrumentado (banco em memória) |
-| A3 | `listAll` retorna mais recentes primeiro | Teste instrumentado |
-| A4 | `maxOdometerKmExcluding(null)` e com exclusão do próprio registro (VAL-02) | Teste instrumentado |
-| A5 | `lastFillUp` = maior `filledAt` (desempate id) | Teste instrumentado |
-| A6 | `update`/`deleteById` retornam afetados; id inexistente → `false`/`null`, sem exceção | Teste instrumentado |
-| A7 | Mappers preservam **todos** os campos (com e sem foto/GPS) | Teste JVM `FillUpMappersTest` em `./gradlew test` |
-| A8 | `domain/` continua puro | `bash scripts/check-boundaries.sh` + `--self-test` PASS |
-| A9 | Nenhuma dependência fora da §5; nenhuma UI/migração/Flow | Diff revisado contra esta spec |
+| A1 | Schema v1 with columns/indexes from §3.1 | Entity inspection + green build |
+| A2 | `add` returns generated id; `getById` does full round-trip (including nulls) | Instrumented test (in-memory DB) |
+| A3 | `listAll` returns most recent first | Instrumented test |
+| A4 | `maxOdometerKmExcluding(null)` and with own-record exclusion (VAL-02) | Instrumented test |
+| A5 | `lastFillUp` = greatest `filledAt` (id tiebreak) | Instrumented test |
+| A6 | `update`/`deleteById` return affected rows; missing id → `false`/`null`, no exception | Instrumented test |
+| A7 | Mappers preserve **all** fields (with and without photo/GPS) | JVM test `FillUpMappersTest` in `./gradlew test` |
+| A8 | `domain/` stays pure | `bash scripts/check-boundaries.sh` + `--self-test` PASS |
+| A9 | No dependency outside §5; no UI/migration/Flow | Diff reviewed against this spec |
 
-Comandos de referência: `./gradlew test lint assembleDebug assembleDebugAndroidTest` e, para o
-teste instrumentado, `./gradlew connectedDebugAndroidTest` (S22 ou emulador API 36).
-O CI atual não roda testes conectados — o run instrumentado é evidência do dev/ambiente local;
-se indisponível, registrar a pendência explicitamente em vez de fingir verde.
+Reference commands: `./gradlew test lint assembleDebug assembleDebugAndroidTest` and, for the
+instrumented test, `./gradlew connectedDebugAndroidTest` (S22 or API 36 emulator).
+Current CI does not run connected tests — the instrumented run is dev/local environment evidence;
+if unavailable, record the gap explicitly instead of pretending green.
 
 ---
 
-## 7. Entregas de documentação (doc-sync do dev)
+## 7. Documentation deliverables (dev doc-sync)
 
-No mesmo conjunto/commit do código: `CHANGELOG.md` (`[Unreleased]` ← Step 3) · `README.md`
-(Current State) · `AGENTS.md` (item 5 da dívida: Steps 1–3) · `docs/coding-standards.md` §1
-(Room deixa de ser "por adicionar") · `docs/testing-playbook.md` §2 (linha Repository/Room).
-Números citados no relatório final (testes, SHAs) somente de saídas de comando coladas.
+In the same change set/commit as the code: `CHANGELOG.md` (`[Unreleased]` ← Step 3) · `README.md`
+(Current State) · `AGENTS.md` (debt item 5: Steps 1–3) · `docs/coding-standards.md` §1
+(Room no longer "to be added") · `docs/testing-playbook.md` §2 (Repository/Room row).
+Numbers cited in the final report (tests, SHAs) only from pasted command outputs.
 
-## 8. Riscos e notas ao implementador
+## 8. Risks and notes to the implementer
 
-- **KSP × Kotlin:** se o plugin KSP 2.2.20-2.0.4 não resolver com o Kotlin travado, **parar e
-  reportar** — não migrar para kapt nem mexer em versões sem aprovação.
-- `allowMainThreadQueries()` é **só** no builder do teste em memória; nunca em `AppDatabase.create`.
-- Não alterar `FillUp`/validador/parser do Step 2 neste pacote (diffs neles = regressão de escopo).
-- Rollback trivial: reverter o commit deste step (schema v1 pré-release, sem dados de usuário).
+- **KSP × Kotlin:** if KSP plugin 2.2.20-2.0.4 does not resolve with pinned Kotlin, **stop and
+  report** — do not migrate to kapt nor change versions without approval.
+- `allowMainThreadQueries()` is **only** in the in-memory test builder; never in `AppDatabase.create`.
+- Do not alter Step 2 `FillUp`/validator/parser in this package (diffs there = scope regression).
+- Trivial rollback: revert this step's commit (v1 schema pre-release, no user data).

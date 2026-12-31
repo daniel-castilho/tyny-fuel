@@ -1,45 +1,46 @@
-# Lessons learned
+# Engineering & Debugging Lessons
 
-Lições duráveis de engenharia do Tiny Fuel. Adicionar a este arquivo **sempre que uma falha não
-óbvia ou decisão custar tempo real de debugging** — lição só entra quando doeu de verdade; nada é
-pré-inventado aqui.
+Durable lessons to avoid repeating mistakes. They come from the upstream repo (`postech-fiap-ml`) and
+apply to any Android/Kotlin project. **No "invented Android pain"**: Android-specific sections
+are added only when the pain actually happens (and the entry must cite the real error/commit).
 
-> **How this file was seeded (policy).** Este arquivo foi populado a partir dos projetos irmãos
-> (`url-shortener-service`, `spotpobre`, `tyny-pulse`), cujas disciplinas são idênticas. As lições
-> **específicas da stack deles** (Spring, DynamoDB, Testcontainers, Tauri/Rust) **não** foram
-> trazidas — não se aplicam a um app Android offline. O que foi mantido é a **disciplina geral de
-> como atacar falhas**; o restante será substituído por lições reais do Tiny Fuel conforme
-> surgirem. Update in the same spirit: keep what's durable, drop what's specific to another stack.
+## General
 
----
+- **Zero numbers from memory.** Every number cited in a handoff (test count, SHA, coverage, API
+  version) must come from **pasted command output**. Omitting a number is acceptable; inventing one, never.
+- **Doc-sync is part of "Done".** Model/validation/visible behavior changed → update the docs in the
+  same change set (see the manual map in `AGENTS.md`). A code change that leaves docs stale is not done.
+- **No secret and no PII in logs.** Never log precise lat/lng, photo URI/name, or monetary values
+  in release builds. No keys/tokens in the repo.
+- **Do not touch dependency versions "on the side".** Bumping a version or adding a lib is a decision
+  of its own (requires approval) and gets its own commit/PR — never hidden inside a feature.
+- **Don't fix what wasn't asked (and don't re-discuss settled debt).** Avoid scope drift; "consciously
+  deferred" debt (migrations, backup, etc.) stays parked until intentionally scheduled.
 
-## Debugging discipline (how to attack failures)
+## Debugging (discipline)
 
-- **Research beats trial-and-error.** Quando a falha não é explicável de imediato pela evidência
-  local (logcat, saída do build, código), buscar a fonte primária **primeiro**: texto exato do
-  erro + componente + versão (ex.: "CameraX `ImageCapture` error code X", "MediaStore
-  `IS_PENDING` Android 16"). Rules of thumb herdadas dos projetos irmãos: fixar versão citada na
-  query, preferir documentação oficial/issue do mantenedor ao primeiro palpite de fórum.
-- **Triage easiest first.** Com uma parede de erros (build ou testes), inventariar **todos**
-  (`grep` da saída, `sort -u`) antes de tocar em código; corrigir primeiro os independentes e
-  baratos (import errado, recurso faltando) para reduzir ruído, e depois re-executar para expor
-  os erros profundos. Uma causa-raiz por edição.
-- **Falha de boot ≠ falha de asserção.** Se o app/build não sobe (manifest, recurso, configuração
-  do Gradle), ler o log de startup (Logcat/`./gradlew` output) antes de culpar regra de negócio
-  ou teste.
-- **Zero-from-memory (ver regra no `AGENTS.md`):** números de handoff (contagem de testes, SHA,
-  API testada) só de saída de comando colada.
+- **Research beats trial-and-error.** When the failure is not explainable by local evidence, research
+  first (exact error text + component + version) before trying a random fix.
+- **Inventory before fixing.** List **all** errors/warnings; fix the easiest ones first (they often
+  clear noise) and re-evaluate.
+- **One root cause per edit.** Avoid "shotgun" changes. If the symptom is ambiguous, instrument and
+  measure before changing behavior.
+- **"Done" = the original symptom verified.** Do not stop at "it compiles": reproduce the original
+  failure and confirm the symptom is gone.
 
-## Android / CameraX / MediaStore / permissões
+## Android (add only with real pain)
 
-_(A preencher quando a dor acontecer. Nenhuma lição registrada ainda — projeto sem código.)_
+> Each item below must be born from a real incident in this repo (short error + cause + rule). Until
+> then, this section stays as a placeholder — do not fill it with generic theory.
 
-Itens esperados aqui quando surgirem: pegadinhas de scoped storage e `IS_PENDING`, ciclo de vida
-do CameraX, fluxo de permissão de localização negada (sem re-prompt automático), edge-to-edge no
-Android 16 (`WindowInsets`, `imePadding`).
+- **Gradle/AGP/Kotlin:** *(add when it happens)*
+- **Room/schema/migrations:** *(add when it happens — remember: migrations are deferred)*
+- **Compose/UI:** *(add when it happens)*
+- **Permissions/camera/MediaStore/GPS:** *(add when it happens)*
 
----
+## How to add a new lesson
 
-## Pending lessons & future log
-
-_(Seção atualizada conforme novas lições e achados de infraestrutura/debugging emergirem.)_
+1. Is it **durable** (will it help in 6 months) and not obvious?
+2. Write: `context → error/symptom (real) → cause → rule/guardrail`.
+3. Put it in the section above (General / Debugging / Android-<topic>).
+4. If it becomes an automatable gate, also record it in `AGENTS.md` / the testing playbook.

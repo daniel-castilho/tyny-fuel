@@ -1,123 +1,144 @@
-# Registrar Abastecimento (Epic 1) — Implementation Sequence (MVP)
+# Record Fill-up — Implementation Sequence
 
-**Companions:** `spec.md` · `backlog.md`
+**Companions:** `spec.md` · `backlog.md` · `dev-prompt.md` (future)
 **Rule:** Finish each step's "Done when" before moving to the next. Do not invent scope.
 
----
-
-## Step 0 — Analysis & Interface Review (desenho)
-
-1. Revisar `docs/data-model-decisions.md`, os ADRs 0001–0003 e o `spec.md` desta task.
-2. Confirmar o alvo: Android 16 (API 36), Galaxy S22, `minSdk 26` previsto.
-3. Conferir as dependências aprovadas (`AGENTS.md` regra 3) — Room, CameraX, FusedLocation,
-   Compose Material 3, coroutines. Nenhuma outra sem aprovação.
-
-**Done when:** spec revisado e nenhuma dúvida de modelo/validação em aberto (ou dúvida registrada
-como pergunta ao humano no spec).
+> Steps marked ✅ are already done (real code in `main`; see "Current State" in `README.md`).
 
 ---
 
-## Step 1 — Scaffold (`S1`)
+## ✅ Step 1 (S1) — Project scaffold — DONE
 
-1. Criar o projeto Gradle/Android: módulo único `app`, Kotlin + Compose (Material 3),
-   `targetSdk 36`, `minSdk 26`, sem permissão `INTERNET` no manifest.
-2. Criar os pacotes `domain/`, `data/`, `ui/` (vazios ou só com placeholders reais).
-3. Ajustar a matriz de comandos do `AGENTS.md` e o "Getting Started" do `README.md` à realidade.
+- Create the Android project (Kotlin + Jetpack Compose, Material 3), single `app` module.
+- Configure `minSdk 26`, `target/compileSdk 36` (Android 16 / S22), no `INTERNET` permission.
+- Create packages `domain/`, `data/`, `ui/` and base theme.
+- "Hello" screen running.
 
-**Done when:** `./gradlew assembleDebug` gera o APK e ele instala no S22 abrindo uma tela vazia.
-
----
-
-## Step 2 — Domain: model + validator (`S3`)
-
-1. Implementar `FillUp` (domínio) e o parsing de fronteira: valor (`amountMinor` + `currencyCode`,
-   expoente ISO 4217, aceitando `,`/`.`) e litros (`litersMilli`).
-2. Implementar `FillUpValidator` puro cobrindo VAL-01..VAL-12 (bloqueantes × confirmações),
-   com a exclusão do próprio `id` na edição (VAL-02).
-3. Testes JUnit um-a-um por regra (nome citando o ID), incluindo caminhos de rejeição.
-
-**Done when:** `./gradlew test` verde só com testes do `domain/` — nenhum import `android.*` lá dentro.
+**Done when:** project builds and opens the initial screen on emulator/API 36 (and/or S22).
 
 ---
 
-## Step 3 — Data: Room + repository (`S2`)
+## ✅ Step 2 (S3 — domain/validation, pre-Room) — DONE
 
-1. `FillUpEntity`, `FillUpDao`, `AppDatabase` exatamente conforme `data-model-decisions.md` §1
-   (default `currencyCode = "CAD"`, índices `filledAt`/`odometerKm`).
-2. `FillUpRepository` (interface no `domain`, implementação no `data`) com: inserir, atualizar,
-   excluir, listar (recentes primeiro), `maxOdometerKm(excludingId?)`, último registro.
-3. Mapeamento entity ↔ domínio na fronteira (a entity não vaza).
+- Create `FillUp` model (per `docs/data-model-decisions.md`) and `FillUpValidator`.
+- Implement VAL-01..VAL-12 (block vs confirm) as pure functions (no Android) with unit tests.
+- Amount/liters parsing accepting `,` and `.` and producing `amountMinor`/`litersMilli`.
 
-**Done when:** testes de repositório (banco em memória) verdes e grep de fronteira (regra 1) limpo.
+**Done when:** validator tests pass covering: valid case, each VAL-01..05 blocking, VAL-06..12
+confirming, and the edit case that excludes its own `id` in the odometer check.
 
----
-
-## Step 4 — UI: History (`S4`)
-
-1. `HistoryScreen` como tela inicial: lista, resumo do mês (quantidade e somas **por moeda**),
-   estado vazio com CTA, FAB ＋.
-2. Navegação para o formulário (criar) e para o detalhe (toque) — stub do detalhe é aceitável aqui.
-
-**Done when:** com registros de teste no banco, a lista abre correta e o FAB leva ao formulário.
+> Note: this was the "S3" of the original backlog, brought forward to before Room so the domain
+> was born pure and testable. Original S2 (Room) becomes the next step.
 
 ---
 
-## Step 5 — UI: Form create/edit (`S5`)
+## Step 3 (S2) — Room persistence
 
-1. `FillUpFormScreen` + ViewModel com `FillUpFormUiState` (textos, `filledAt`, `isFullTank`,
-   estados de foto/GPS ainda simplificados, `saveState`).
-2. KM sugerido = último KM (chip "sugerido"); teclado numérico/decimal com IME Next encadeado;
-   preço/litro somente-leitura atualizado ao vivo.
-3. Validação em duas passagens (bloqueantes pintam campo e focam o 1º; avisos em diálogo único).
-   "Salvar" fixo no rodapé com `imePadding()`/`navigationBarsPadding()`; trava anti-duplo-toque.
-   Falha de gravação preserva o digitado.
+- Create `@Entity FillUp` mirroring the decided model (`amountMinor`+`currencyCode`, `litersMilli`,
+  photo/GPS nullable, timestamps).
+- Create DAO (insert, update, deleteById, getById, list ordered by `filledAt` desc,
+  `maxOdometerKm(excludingId)`) and `RoomDatabase` with **v1 migration**.
+- Create `FillUpRepository` (interface in `domain`, impl in `data`) mapping entity↔domain.
 
-**Done when:** consigo criar e editar um abastecimento sem foto/GPS, com VAL-01..VAL-12 visíveis na UI.
-
----
-
-## Step 6 — Photo: CameraX + gallery → MediaStore (`S6`)
-
-1. Preview CameraX no formulário ("Tirar foto") + botão "Escolher da galeria" (`PickVisualMedia`,
-   permissão de CAMERA só quando for tirar a foto).
-2. Pipeline: `cacheDir` → resize máx. 1600 px / JPEG q80 → MediaStore `Pictures/Abastecimento`
-   com `IS_PENDING = 1` → `PhotoState.Ready(mediaId)`. Publicar no salvar; descartar apaga o pendente.
-3. Miniatura/chip no form com remover/trocar; nunca bloqueia o salvar.
-
-**Done when:** foto tirada/escolhida aparece no form, sobrevive ao salvar em
-`Pictures/Abastecimento`, e cancelar o formulário não deixa órfã na galeria.
+**Done when:** repository instrumented/in-memory tests pass for CRUD + `maxOdometerKm` excluding
+own id; app compiles with the DB.
 
 ---
 
-## Step 7 — Location: on-demand GPS (`S7`)
+## Step 4 (S3-UI) — Fill-up history
 
-1. Permissão fine/coarse sob demanda (chip no form); `FusedLocationProviderClient`
-   `HIGH_ACCURACY`, timeout ~10 s, fallback `lastKnownLocation` (< 5 min).
-2. `LocationState` completo (incl. `Denied` com deep-link para configurações; sem re-prompt automático).
-3. Disparo junto de "Tirar foto da nota"; toque recaptura; resultado gravado nos campos anuláveis.
+- `HistoryScreen` listing fill-ups (most recent first) with monthly count.
+- Card: date, amount (formatted by currency), liters, odometer; indicators for photo/GPS present.
+- Empty state ("No fill-ups yet") and FAB/button "New fill-up".
+- `HistoryViewModel` reading from the repository (state exposed as `UiState`).
 
-**Done when:** com permissão, o chip mostra `±Xm · HH:mm` e o registro sai com lat/lng; negada,
-salva com `null` e fluxo de salvar intacto.
-
----
-
-## Step 8 — UI: Detail + delete (`S8`)
-
-1. `FillUpDetail`: campos, foto com zoom via `ACTION_VIEW`, localização via intent `geo:`,
-   Editar (reusa o form em modo edição), Excluir com checkbox "apagar também a foto da galeria"
-   **desmarcado por padrão**.
-2. Estado `Missing`: mídia apagada da galeria → mensagem + "Anexar outra".
-
-**Done when:** detalhe abre a foto em zoom, excluir sem opt-in mantém o arquivo na galeria.
+**Done when:** with fake/seeded data the list renders; empty state appears with no records; tapping
+an item navigates to detail (can be a placeholder in this step).
 
 ---
 
-## Step 9 — Hardening & smoke (`S9`)
+## Step 5 (S4) — Create fill-up form
 
-1. `./gradlew test` + `./gradlew lint` verdes; grep de fronteira limpo; revisar logs (regra 4).
-2. Smoke manual no S22/Android 16: câmera, galeria, permissões (concedida/negada), teclado/IME,
-   rotação, edge-to-edge, reabrir o app com dados persistidos.
-3. Doc-sync do marco (regra 6 do `AGENTS.md`) e entrada no `CHANGELOG.md`.
+- `FillUpFormScreen` (create mode) with fields: odometer (number), amount (decimal), liters
+  (decimal), date/time (defaults to now) and full-tank toggle (default true).
+- "Suggested" odometer = last KM; numeric keyboard/decimal with `Next` IME.
+- Wire the `FillUpValidator` (Step 2): paint blocking field + focus on 1st; single confirmation
+  dialog listing warnings.
+- On save: persist via repository and return to history.
 
-**Done when:** checklist da matriz de aceitação (spec §7) verificado no aparelho e Definition of
-Done do backlog (S1–S9) integralmente marcada.
+**Done when:** happy path saves and appears in history; a blocking error prevents save and marks
+the field; a warning shows confirmation and only saves on "Confirm"; rotation preserves state.
+
+---
+
+## Step 6 (S5) — Edit fill-up
+
+- Reuse the form in edit mode, pre-filled with the record.
+- Revalidate on save (VAL-02 excluding own `id`); update `updatedAt`.
+
+**Done when:** editing a value persists correctly; editing odometer does not block against itself;
+non-regression of the create flow.
+
+---
+
+## Step 7 (S6) — Receipt photo
+
+- `PhotoState` (Empty/Capturing/Ready/Failed) in the form.
+- Capture with CameraX → temp in `cacheDir` → resize (max 1600 px, JPEG q80) → insert into
+  MediaStore in `Pictures/Abastecimento` with `IS_PENDING=1`; on Save publish and store `_id`.
+- Cancel/discard removes the pending item (no orphan). Gallery alternative via
+  `PickVisualMedia`. "Remove photo" in the form.
+- Photo is **never** blocking.
+
+**Done when:** capture saves and the photo appears in the "Abastecimento" gallery album; cancel
+leaves no orphan; pick from gallery works; form saves even without photo.
+
+---
+
+## Step 8 (S7) — GPS location
+
+- `LocationState` (Idle/Capturing/Captured/Denied/Unavailable) with chip in the form.
+- On demand: `getCurrentLocation(PRIORITY_HIGH_ACCURACY)` with ~10s timeout; fallback
+  `lastLocation` only if < 5 min.
+- Permissions `FINE`/`COARSE`; denied → "Location blocked" + shortcut to app Settings (no
+  automatic re-prompt). No background.
+- Save with lat/lng/accuracy/capturedAt nullable; **never** blocking. Trigger together with the
+  photo action.
+
+**Done when:** with permission granted lat/lng is saved and shown; with permission denied/unavailable
+the fill-up saves normally with null location and correct chip state.
+
+---
+
+## Step 9 (S8 + S9) — Detail and deletion
+
+- `FillUpDetail` screen: data, price/liter (calculated), photo, location (coordinates + accuracy +
+  time). Missing photo → placeholder + "Attach another". Tap photo → `ACTION_VIEW`.
+- Delete with confirmation; "also delete photo from gallery" checkbox unchecked by default; if photo
+  is already missing, inform and remove the record.
+
+**Done when:** detail shows a complete record; missing photo does not break; deletion removes the
+record and (only if checked) the photo; back navigation consistent.
+
+---
+
+## Cross-cutting (apply in every step)
+
+- Never log lat/lng, photo URI/name, or monetary values in release.
+- `./gradlew test` (domain) green at each step; lint clean.
+- Keyboard/IME/edge-to-edge respected (Save visible above keyboard).
+- State survives rotation (ViewModel/SavedStateHandle).
+- Doc-sync on behavior change (spec/data-model/CHANGELOG/README) — rule in `AGENTS.md`.
+
+## Suggested commit sequence
+
+1. `chore: scaffold android project (compose, room, minSdk26 target36)`
+2. `feat(domain): add FillUp model and validator (VAL-01..VAL-12)`
+3. `feat(data): persist fill-ups with Room v1 and repository`
+4. `feat(ui): show fill-up history list`
+5. `feat(ui): add create fill-up form with validation`
+6. `feat(ui): edit existing fill-up`
+7. `feat(photo): capture receipt photo via CameraX and MediaStore`
+8. `feat(location): capture GPS location on demand`
+9. `feat(ui): add fill-up detail and deletion`
+10. `docs: update README/CHANGELOG for MVP`
