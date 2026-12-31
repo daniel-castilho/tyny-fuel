@@ -5,13 +5,14 @@ veículo: km atual, valor, litros, data/hora, **foto da nota fiscal** e **locali
 É **local-first/offline**: sem conta, sem servidor e sem permissão de `INTERNET`. Os dados ficam só
 no aparelho (banco local + foto na galeria).
 
-- **Repositório:** `daniel-castilho/tiny-fuel`
+- **Repositório:** `daniel-castilho/tyny-fuel`
 - **Plataforma alvo:** Android 16 (API 36) no Galaxy S22; `minSdk 26` previsto (confirmar no scaffold).
-- **Estado atual:** fase de desenho/spec — **ainda não há código nem build Gradle**. Ver
-  `README.md` → "Current State".
+- **Estado atual:** boilerplate criado (Step 1/S1) — scaffold Gradle/Android com tela inicial;
+  domínio, dados e telas do MVP ainda não implementados (task 001). Ver `README.md` →
+  "Current State".
 
 Sources of truth: `README.md`, `docs/data-model-decisions.md`,
-`tasks/001-registrar-abastecimento/spec.md` e, quando existirem, `build.gradle.kts`,
+`tasks/001-registrar-abastecimento/spec.md`, `build.gradle.kts`,
 `settings.gradle.kts` e `AndroidManifest.xml`. Re-read the relevant parts before starting any task.
 
 > **Scope of this file:** this documents the **target** architecture and standards we are building
@@ -27,11 +28,12 @@ Sources of truth: `README.md`, `docs/data-model-decisions.md`,
    `androidx.compose.*`, `androidx.room.*`, `androidx.camera.*` nem
    `com.google.android.gms.*` (FusedLocation). Só depende da linguagem/stdlib e dos próprios tipos.
 
-   _Verification command before declaring a task done (ajustar o path ao pacote real quando o
-   scaffold existir):_
+   _Verification commands before declaring a task done (o `--self-test` prova que o gate
+   realmente pega violações — rode os dois):_
 
    ```bash
-   grep -rEn "import (android\.|androidx\.compose|androidx\.room|androidx\.camera|com\.google\.android\.gms)" app/src/main/java/**/domain
+   bash scripts/check-boundaries.sh            # must PASS (0 violations in domain/)
+   bash scripts/check-boundaries.sh --self-test  # must PASS: proves the gate catches violations
    ```
 
    _Must return 0 matches._
@@ -77,7 +79,7 @@ de commit em **inglês**; documentos de decisão (`README.md`, `docs/`, `tasks/`
 
 ---
 
-## 🛠️ Commands Matrix (previstos — projeto ainda não scaffolded)
+## 🛠️ Commands Matrix
 
 | Purpose | Command | Notes |
 | :--- | :--- | :--- |
@@ -86,8 +88,8 @@ de commit em **inglês**; documentos de decisão (`README.md`, `docs/`, `tasks/`
 | Build debug | `./gradlew assembleDebug` | APK |
 | Install on device (S22) | `./gradlew installDebug` | smoke manual no Android 16 |
 
-> Until the Gradle/Android scaffold exists these commands are the **target contract**, not runnable
-> yet. Update this table (and `README.md`) in the same change set that scaffolds the project.
+> Requires JDK 17+ and Android SDK 36 (`platforms;android-36`, `build-tools;36.0.0`).
+> Architecture boundary check: `scripts/check-boundaries.sh` (rule 1 above).
 
 ---
 
@@ -132,8 +134,8 @@ app/src/main/java/<pacote>/
 - **UI Compose:** campos, erros que pintam o campo, estados de foto (`PhotoState`) e GPS
   (`LocationState`).
 - **Smoke manual no S22/Android 16:** câmera, galeria, permissões negadas, teclado abrindo/fechando.
-- Foco de desenho completo (testing playbook) entra junto com o primeiro código — ver
-  `notas-documentacao-tiny-fuel.md` (análise que originou esta Fase 0).
+- Foco de desenho completo (testing playbook) entra junto com o primeiro código — conforme a
+  análise prévia que originou esta Fase 0.
 
 ---
 
@@ -168,7 +170,7 @@ Itens **adiados conscientemente** (não "corrigir" em silêncio; não introduzir
    conversão; a escolha de moeda de exibição e a taxa serão decisão futura, sempre cálculo de exibição.
 3. **Backup:** nenhum por agora — só local (decisão explícita do desenho).
 4. **License do repositório:** a decidir pelo humano.
-5. **Scaffold Gradle/Android:** ainda não criado (projeto em fase de desenho/spec).
+5. **Scaffold:** criado (Step 1/S1); domínio, Room e telas do MVP (Steps 2–9) ainda não implementados.
 
 ---
 

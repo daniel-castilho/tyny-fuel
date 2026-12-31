@@ -4,8 +4,8 @@ App **Android nativo** (Kotlin + Jetpack Compose) para registrar os abasteciment
 km atual, valor, litros, data/hora, **foto da nota fiscal** e **localização (GPS) do posto**.
 Local-first e offline — sem conta, sem servidor, sem nuvem obrigatória.
 
-> **Status: fase de desenho/spec.** Ainda não há código nem build neste repositório; a
-> documentação fundadora (Fase 0) é o primeiro entregável. Ver "Current State" abaixo.
+> **Status: boilerplate criado (Step 1/S1).** Scaffold Gradle/Android com a tela inicial já
+> compilando; domínio, Room e telas do MVP ainda não implementados. Ver "Current State" abaixo.
 
 ## O que faz (MVP)
 
@@ -44,7 +44,7 @@ Módulo único `app`, três pacotes com dependência apontando para dentro:
 O modelo de dados decidido está em [`docs/data-model-decisions.md`](docs/data-model-decisions.md);
 as decisões estruturais, em [`docs/adr/`](docs/adr/).
 
-## Requirements (para desenvolver, quando o scaffold existir)
+## Requirements (para desenvolver)
 
 - Android Studio (versão atual) + JDK 21
 - Android SDK Platform 36 (Android 16)
@@ -52,7 +52,7 @@ as decisões estruturais, em [`docs/adr/`](docs/adr/).
 
 ## Getting Started
 
-O scaffold Gradle/Android **ainda não foi criado**. Quando existir, os comandos previstos são:
+Com JDK 17+ e o Android SDK 36 instalados, a partir da raiz do repositório:
 
 ```bash
 ./gradlew test            # testes unitários (domínio puro, sem aparelho)
@@ -66,8 +66,10 @@ O scaffold Gradle/Android **ainda não foi criado**. Quando existir, os comandos
 - **Fase 0 concluída (documentação):** `AGENTS.md`, este README, `CHANGELOG.md`,
   `docs/data-model-decisions.md`, `docs/lessons.md`, ADRs 0001–0003 e o trio de tasks do MVP
   (`tasks/001-registrar-abastecimento/`).
-- **Sem código ainda.** Próximo passo (quando autorizado): scaffold do projeto + Steps da
-  sequência de implementação da task 001.
+- **Boilerplate criado (Step 1/S1):** projeto Gradle/Android (Kotlin + Compose, API 36) com tela
+  inicial; build (`assembleDebug`), testes e lint executados sobre o scaffold.
+- **Sem domínio/dados/telas do MVP ainda.** Próximo passo: Step 2 da sequência de implementação
+  (`domain/` — `FillUp` + `FillUpValidator` com testes VAL-01..VAL-12).
 
 ## Roadmap
 

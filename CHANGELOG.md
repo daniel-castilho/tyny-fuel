@@ -23,3 +23,12 @@ intends to follow [Semantic Versioning](https://semver.org/) starting from its f
   - `docs/adr/0003` — foto da NF na galeria pública via MediaStore, guardando o `_id`
   - `tasks/001-registrar-abastecimento/` — spec do MVP (regras VAL-01..VAL-12), backlog (S1–S9) e
     sequência de implementação passo a passo com "Done when"
+
+- **Android boilerplate (Step 1/S1)** — scaffold Gradle/Android criado: módulo único `app`
+  (Kotlin 2.2.20 + Compose BOM 2025.09.00/Material 3, AGP 8.13.0, Gradle wrapper 8.13,
+  compileSdk/targetSdk 36, minSdk 26, **sem permissão de `INTERNET`**), pacotes `domain/` e
+  `data/` como placeholders e `ui/MainActivity` com a tela inicial (edge-to-edge). Verificado:
+  `./gradlew test lint assembleDebug` verdes (APK debug gerado); smoke no aparelho pendente.
+- **Lean Phase 1 infrastructure** — gate de fronteira `scripts/check-boundaries.sh`
+  (+ `--self-test`), CI do GitHub Actions (boundary gate + `test`/`lint`/`assembleDebug`),
+  Dependabot (Gradle + Actions), template de PR e `docs/coding-standards.md` sobre o scaffold real.

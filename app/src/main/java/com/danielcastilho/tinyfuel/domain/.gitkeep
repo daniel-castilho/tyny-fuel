@@ -1,0 +1,2 @@
+# Placeholder: pure-Kotlin domain package (FillUp, FillUpValidator) lands in Step 2 of task 001.
+# No android.*, Compose, Room, CameraX or Play Services imports allowed here (AGENTS.md rule 1).
